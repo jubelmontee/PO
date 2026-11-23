@@ -49,10 +49,17 @@ def main() -> None:
     ap.add_argument("--seeds", default="1-3")
     a = ap.parse_args()
 
+    from cvrp_io import RAW_DIR
+    names = [n for n in CALIB_INSTANCES if (RAW_DIR / f"{n}.vrp").exists() and (RAW_DIR / f"{n}.sol").exists()]
+    missing = sorted(set(CALIB_INSTANCES) - set(names))
+    if missing:
+        print("AVISO: instâncias de calibração ausentes (rode baixar_calibracao.py):", missing)
+    if not names:
+        raise SystemExit("nenhuma instância de calibração em data/raw/")
     keys = list(GRID)
     configs = [dict(zip(keys, vals)) for vals in itertools.product(*GRID.values())]
-    tasks = [(c, n, s) for c in configs for n in CALIB_INSTANCES for s in parse_seeds(a.seeds)]
-    print(f"{len(configs)} configurações x {len(CALIB_INSTANCES)} instâncias -> {len(tasks)} execuções")
+    tasks = [(c, n, s) for c in configs for n in names for s in parse_seeds(a.seeds)]
+    print(f"{len(configs)} configurações x {len(names)} instâncias -> {len(tasks)} execuções")
     OUT.mkdir(parents=True, exist_ok=True)
     rows = []
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
