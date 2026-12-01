@@ -7,19 +7,11 @@
 \usepackage{url}
 \usepackage[square]{natbib}
 \usepackage{indentfirst}
-\usepackage{fancyhdr}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{algorithm}
 \usepackage[noend]{algpseudocode}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[C]{\includegraphics[scale=0.32]{sbpo2025-header-logo.png}}
-\renewcommand{\headruleskip}{-1mm}
-\setlength\headheight{86pt}
-\addtolength{\textheight}{-86pt}
-\setlength{\headsep}{5mm}
-\setlength{\footskip}{4.08003pt}
+\pagestyle{empty}
 \floatname{algorithm}{Algoritmo}
 \renewcommand{\algorithmicrequire}{\textbf{Entrada:}}
 \renewcommand{\algorithmicensure}{\textbf{Saída:}}
@@ -29,18 +21,20 @@
 \title{UMA ANÁLISE COMPARATIVA ENTRE MÉTODO EXATO E \textit{SIMULATED ANNEALING} PARA O PROBLEMA DE ROTEAMENTO DE VEÍCULOS CAPACITADOS}
 
 \maketitle
-\thispagestyle{fancy}
+\thispagestyle{empty}
 
 \author{
 \name{Julia Souza Belmonte Lopes}
 \institute{Universidade Federal de São Paulo (UNIFESP) -- Instituto de Ciência e Tecnologia}
 \iaddress{São José dos Campos -- SP}
+\email{julia.belmonte@unifesp.br}
 }
 
 \author{
 \name{Luiz Felipe de Jesus Silva}
 \institute{Universidade Federal de São Paulo (UNIFESP) -- Instituto de Ciência e Tecnologia}
 \iaddress{São José dos Campos -- SP}
+\email{jesus.luiz@unifesp.br}
 }
 
 \vspace{8mm}
@@ -73,7 +67,7 @@ Vehicle routing. Simulated Annealing. Mixed integer programming.
 \newpage
 \section{Introdução}
 
-O Problema de Roteamento de Veículos Capacitados (CVRP, do inglês \textit{Capacitated Vehicle Routing Problem}) consiste em definir rotas para uma frota homogênea de veículos que parte de um depósito e atende clientes com demandas conhecidas. Cada cliente é visitado exatamente uma vez, cada rota começa e termina no depósito e a carga de uma rota não pode exceder a capacidade $Q$ do veículo. O objetivo é minimizar a distância total percorrida. Desde a formulação de \citet{dantzig1959}, o problema se tornou central em logística e é um dos mais estudados da otimização combinatória \citep{laporte2009,toth2014}. Por ser NP-difícil, os métodos exatos provam a otimalidade apenas até certo tamanho de instância, e as aplicações maiores dependem de heurísticas e metaheurísticas.
+O Problema de Roteamento de Veículos Capacitados (CVRP, do inglês \textit{Capacitated Vehicle Routing Problem}) consiste em definir rotas para uma frota homogênea de veículos que parte de um depósito e atende clientes com demandas conhecidas. Cada cliente é visitado exatamente uma vez, cada rota começa e termina no depósito e a carga de uma rota não pode exceder a capacidade $Q$ do veículo. O objetivo é minimizar a distância total percorrida. O problema é central em logística e um dos mais estudados da otimização combinatória \citep{toth2014}. Por ser NP-difícil, os métodos exatos provam a otimalidade apenas até certo tamanho de instância, e as aplicações maiores dependem de heurísticas e metaheurísticas.
 
 Este trabalho compara, nas mesmas instâncias e com a mesma definição do problema, duas abordagens: (i) um modelo de programação linear inteira mista (PLIM) compacto, com variáveis de fluxo de commodity única \citep{gavish1978}, resolvido pelo Gurobi via AMPL; e (ii) um \textit{Simulated Annealing} (SA) \citep{kirkpatrick1983} com lista granular de vizinhos \citep{toth2003}, penalidade adaptativa de capacidade e resfriamento parametrizado pelo tempo. As 15 instâncias vêm do CVRPLIB e vão de 12 a 3000 clientes, o que permite observar em que ponto o método exato deixa de ser competitivo.
 
@@ -83,11 +77,11 @@ O artigo está organizado assim: a Seção~\ref{sec:rev} revisa a literatura; a 
 
 \section{Revisão da literatura}\label{sec:rev}
 
-\textbf{Métodos exatos.} Os melhores algoritmos exatos para o CVRP são do tipo \textit{branch-cut-and-price}. \citet{pessoa2020} propuseram um resolvedor genérico que combina geração de colunas com relaxação \textit{ng-path}, cortes de capacidade arredondados, cortes \textit{rank-1} e enumeração de rotas, fornecendo além da solução um limitante inferior forte. A biblioteca VRPSolverEasy \citep{errami2024} torna esse resolvedor acessível em Python, mas o tempo e a memória ainda crescem muito com o tamanho da instância. Formulações compactas, resolvidas diretamente por um resolvedor de PLIM, são bem mais simples de implementar. As duas famílias clássicas eliminam subciclos com variáveis de carga: as restrições MTZ \citep{miller1960}, com o fortalecimento de \citet{kara2004}, e as formulações de fluxo de commodity única \citep{gavish1978}, que usam uma variável de fluxo por arco. Ambas têm relaxação linear fraca, o que limita o tamanho das instâncias resolvidas na otimalidade.
+\textbf{Métodos exatos.} Os melhores algoritmos exatos para o CVRP são do tipo \textit{branch-cut-and-price}. \citet{pessoa2020} propuseram um resolvedor genérico que combina geração de colunas com relaxação \textit{ng-path}, cortes de capacidade arredondados, cortes \textit{rank-1} e enumeração de rotas, fornecendo além da solução um limitante inferior forte. Mesmo esses métodos têm tempo e memória que crescem muito com o tamanho da instância. Formulações compactas, resolvidas diretamente por um resolvedor de PLIM, são bem mais simples de implementar. As duas famílias clássicas eliminam subciclos com variáveis de carga: as restrições MTZ \citep{miller1960}, com o fortalecimento de \citet{kara2004}, e as formulações de fluxo de commodity única \citep{gavish1978}, que usam uma variável de fluxo por arco. Ambas têm relaxação linear fraca, o que limita o tamanho das instâncias resolvidas na otimalidade.
 
-\textbf{Metaheurísticas de referência.} O estado da arte em qualidade de solução inclui a busca genética híbrida HGS, com a vizinhança SWAP* \citep{vidal2022}, o método SISR, de remoção e reinserção de sequências de clientes com critério de aceitação do tipo \textit{simulated annealing} \citep{christiaens2020}, e o FILO, uma busca local iterada com otimizações localizadas que escala para dezenas de milhares de clientes \citep{accorsi2021}. Para instâncias muito grandes, \citet{arnold2019} mostraram que heurísticas baseadas em busca local, com estruturas de dados que restringem a vizinhança, resolvem problemas com até 30 mil clientes; esse trabalho introduziu as instâncias belgas, entre elas a Leuven1, usada aqui. \citet{fitzpatrick2024} combinam aprendizado de máquina e PLIM, observando que métodos puramente aprendidos perdem qualidade com centenas de clientes.
+\textbf{Metaheurísticas de referência.} O estado da arte em qualidade de solução inclui a busca genética híbrida HGS, com a vizinhança SWAP* \citep{vidal2022}, o método SISR, de remoção e reinserção de sequências de clientes com critério de aceitação do tipo \textit{simulated annealing} \citep{christiaens2020}, e o FILO, uma busca local iterada com otimizações localizadas que escala para dezenas de milhares de clientes \citep{accorsi2021}. Para instâncias muito grandes, \citet{arnold2019} mostraram que heurísticas baseadas em busca local, com estruturas de dados que restringem a vizinhança, resolvem problemas com até 30 mil clientes; esse trabalho introduziu as instâncias belgas, entre elas a Leuven1, usada aqui.
 
-\textbf{\textit{Simulated Annealing} aplicado ao CVRP.} O SA aceita soluções piores com probabilidade que decresce com a temperatura, segundo o critério de Metropolis \citep{metropolis1953,kirkpatrick1983}. \citet{ilhan2020} propôs um SA populacional, que reduz a dependência da solução inicial, e depois acrescentou um operador de cruzamento \citep{ilhan2021}. \citet{arce2025} estudaram o reaquecimento e diferentes taxas de resfriamento no CVRP homogêneo e concluíram que temperatura inicial, resfriamento, critério de parada e vizinhança determinam a qualidade e o tempo. \citet{yang2026} combinam o SA com agrupamento de clientes. Esses trabalhos indicam que o desempenho do SA depende da vizinhança e do controle da temperatura, o que orientou as escolhas da Seção~\ref{sec:sa}.
+\textbf{\textit{Simulated Annealing} aplicado ao CVRP.} O SA aceita soluções piores com probabilidade que decresce com a temperatura \citep{kirkpatrick1983}. \citet{ilhan2021} combinou o SA com um operador de cruzamento, em que o SA faz a busca local sobre soluções recombinadas. \citet{arce2025} estudaram o reaquecimento e diferentes taxas de resfriamento no CVRP homogêneo e concluíram que temperatura inicial, resfriamento, critério de parada e vizinhança determinam a qualidade e o tempo. Esses trabalhos indicam que o desempenho do SA depende da vizinhança e do controle da temperatura, o que orientou as escolhas da Seção~\ref{sec:sa}.
 
 \section{Definição do problema e modelo exato}\label{sec:modelo}
 
@@ -179,7 +173,7 @@ Média & A-n80-k10 & 79 & 100 & = 10 & 1.763 &  & & & & &  \\
 \end{tabular}
 \end{table}
 
-\textbf{Método exato.} O modelo da Seção~\ref{sec:modelo} foi escrito em AMPL \citep{fourer2003} e resolvido pelo Gurobi 13.0.3 \citep{gurobi2026}, com 1 \textit{thread}, limite de 3600 s e critério de otimalidade UB $-$ LB $<1$ (custos inteiros), num Apple M2 com 8 GB de RAM, com quatro instâncias em paralelo. Registram-se a melhor solução (UB), o melhor limitante inferior (LB), o gap $(\text{UB}-\text{LB})/\text{UB}$ e o tempo de relógio do resolvedor. Uma rodada preliminar com o HiGHS e limite de 60 s, apresentada em etapa anterior do projeto, deixou seis instâncias sem solução viável e foi substituída por esta.
+\textbf{Método exato.} O modelo da Seção~\ref{sec:modelo} foi escrito em AMPL e resolvido pelo Gurobi 13.0.3, com 1 \textit{thread}, limite de 3600 s e critério de otimalidade UB $-$ LB $<1$ (custos inteiros), num Apple M2 com 8 GB de RAM, com quatro instâncias em paralelo. Registram-se a melhor solução (UB), o melhor limitante inferior (LB), o gap $(\text{UB}-\text{LB})/\text{UB}$ e o tempo de relógio do resolvedor. Uma rodada preliminar com o HiGHS e limite de 60 s, apresentada em etapa anterior do projeto, deixou seis instâncias sem solução viável e foi substituída por esta.
 
 \textbf{\textit{Simulated Annealing}.} Implementado em Python e executado num AMD Ryzen 3 PRO 4450U (Windows), com três execuções simultâneas. O orçamento $t_{\max}=\min(3600,\max(60,n))$ s nunca excede o do método exato. Cada instância foi resolvida 10 vezes, com as sementes 1 a 10, totalizando 150 execuções. Registram-se o melhor custo, a média, o desvio-padrão amostral, o desvio em relação ao ótimo/BKS, $(\text{custo}-\text{BKS})/\text{BKS}$, e o tempo até a melhor solução ($t^*$).
 
