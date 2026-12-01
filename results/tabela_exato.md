@@ -13,4 +13,6 @@
 | Grande | X-n200-k36 | 199 | 58.578 | 61.434 | 57.079 | 7,09 | 4,88 | 3.600,7 | Limite de tempo | 79.401 | 79.801 |
 | Muito grande | X-n303-k21 | 302 | 21.736* | 23.706 | 20.148 | 15,01 | 9,06 | 3.601,0 | Limite de tempo | 182.710 | 183.316 |
 | Muito grande | X-n502-k39 | 501 | 69.226* | 73.902 | 67.071 | 9,24 | 6,75 | 3.645,3 | Limite de tempo | 502.503 | 503.507 |
-| Muito grande | X-n1001-k43 | 1000 | 72.332* | 1.374.831 | 0 | — | 1.800,72 | 3.611,5 | Limite de tempo | 2.001.000 | 2.003.002 |
+| Muito grande | X-n1001-k43 | 1000 | 72.332* | 1.374.831 | 0 | — | 1.800,72 | 3.611,5 | Limite de tempo (sem limitante) | 2.001.000 | 2.003.002 |
+
+\* BKS sem otimalidade provada. Tempo = tempo de relógio do solver (`_solve_elapsed_time` do AMPL), com 1 thread por instância.

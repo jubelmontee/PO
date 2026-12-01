@@ -20,6 +20,9 @@ def status_pt(r: dict) -> str:
     if r["ub"] is not None and r["lb"] is not None and r["ub"] - r["lb"] < 1 - 1e-6:
         return "Ótimo"
     if r["ub"] is not None:
+        # sem limitante inferior útil (LB ausente ou 0): a solução não tem garantia de qualidade
+        if not r.get("lb"):
+            return "Limite de tempo (sem limitante)"
         return "Limite de tempo"
     if "memory" in str(r.get("message", "")).lower():
         return "Sem solução (memória)"
@@ -58,6 +61,8 @@ def main() -> None:
             f"| {r['faixa']} | {r['instancia']} | {r['n']} | {fmt(r['bks'])}{star} | {fmt(r['ub'])} "
             f"| {fmt(r['lb'])} | {fmt(r['gap'], 2)} | {fmt(r['desvio'], 2)} | {fmt(r['tempo'], 1)} "
             f"| {r['status']} | {fmt(r['variaveis'])} | {fmt(r['restricoes'])} |")
+    lines += ["", "\\* BKS sem otimalidade provada. Tempo = tempo de relógio do solver "
+              "(`_solve_elapsed_time` do AMPL), com 1 thread por instância."]
     (OUT_DIR / "tabela_exato.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 

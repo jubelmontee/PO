@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import csv
 import json
-from statistics import mean, pstdev
+from statistics import mean, stdev
 
 from cvrp_io import ROOT, read_instance
 from instances import INSTANCES
@@ -57,6 +57,8 @@ def main() -> None:
         ex = exact.get(info.name)
         ex_ub = float(ex["ub"]) if ex and ex["ub"] not in ("", "None") else None
         ex_gap = float(ex["gap"]) if ex and ex["gap"] not in ("", "None") else None
+        ex_lb = float(ex["lb"]) if ex and ex["lb"] not in ("", "None") else None
+        has_lb = ex_lb is not None and ex_lb > 0
         rows.append(dict(
             faixa=info.tier, instancia=info.name, n=runs[0]["n"], bks=bks,
             bks_otimo=info.bks_is_optimal,
@@ -64,11 +66,14 @@ def main() -> None:
             ex_dev=(ex_ub - bks) / bks * 100 if ex_ub is not None else None,
             ex_t=float(ex["tempo"]) if ex else None,
             ex_status=ex["status"] if ex else "—",
-            sa_best=min(costs), sa_mean=mean(costs), sa_std=pstdev(costs),
+            sa_best=min(costs), sa_mean=mean(costs), sa_std=stdev(costs) if len(costs) > 1 else 0.0,
             sa_dev_best=(min(costs) - bks) / bks * 100,
             sa_dev_mean=(mean(costs) - bks) / bks * 100,
             sa_tbest=mean(r["time_to_best"] for r in runs),
             sa_t=mean(r["time"] for r in runs),
+            # limite superior provado da distância do SA ao ótimo, usando o LB do exato
+            sa_gap_lb_best=(min(costs) - ex_lb) / min(costs) * 100 if has_lb else None,
+            sa_gap_lb_mean=(mean(costs) - ex_lb) / mean(costs) * 100 if has_lb else None,
             runs=len(runs),
         ))
 
@@ -93,14 +98,24 @@ def main() -> None:
               f"SA: {rows[0]['runs']} execuções independentes por instância.")
 
     # ---------- Wilcoxon ----------
+    # Unidade de análise: a instância. Par = (desvio do exato, desvio MÉDIO do SA).
+    # H0: a mediana das diferenças (exato - SA) é zero; H1 bilateral (e unilateral:
+    # exato com desvio maior). Pares com diferença nula (os dois no ótimo) são
+    # descartados (procedimento de Wilcoxon) e o p-valor é EXATO (distribuição de W).
+    # As instâncias não são amostra aleatória: a inferência vale para este conjunto.
     paired = [(r["ex_dev"], r["sa_dev_mean"]) for r in rows if r["ex_dev"] is not None]
     stat_txt = ""
     try:
         from scipy.stats import wilcoxon
-        if len(paired) >= 5:
-            st = wilcoxon([a for a, _ in paired], [b for _, b in paired])
-            stat_txt = (f"Teste de Wilcoxon pareado (desvio do exato x desvio médio do SA, "
-                        f"{len(paired)} instâncias): W = {st.statistic:.1f}, p = {st.pvalue:.4f}")
+        nz = [(a, b) for a, b in paired if abs(a - b) > 1e-9]
+        if len(nz) >= 5:
+            xa, xb = [a for a, _ in nz], [b for _, b in nz]
+            two = wilcoxon(xa, xb, method="exact")
+            one = wilcoxon(xa, xb, method="exact", alternative="greater")
+            stat_txt = (f"Teste de Wilcoxon pareado (desvio do exato x desvio médio do SA): "
+                        f"{len(paired)} instâncias, {len(paired) - len(nz)} empates descartados, "
+                        f"n = {len(nz)}; W = {two.statistic:.0f}; p exato bilateral = {two.pvalue:.4f}; "
+                        f"p exato unilateral (exato pior) = {one.pvalue:.4f}")
     except ImportError:
         pass
     if stat_txt:
