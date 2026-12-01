@@ -1,0 +1,8 @@
+# Simulated Annealing (src/sa.py, run_sa.py, calibrate_sa.py): só biblioteca padrão do Python >= 3.9
+# Tabelas, teste de Wilcoxon e figuras (make_table_sa.py)
+scipy>=1.9
+matplotlib>=3.5
+# Método exato (run_exact.py): AMPL + solver; Gurobi requer licença AMPL for Academics
+amplpy>=0.18
+highspy>=1.7
+numpy>=1.22

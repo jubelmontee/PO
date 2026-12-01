@@ -2,7 +2,7 @@
 REM Etapa 6 - roda calibracao, bateria do SA e gera a tabela comparativa.
 REM Pode fechar e rodar de novo: execucoes ja prontas sao puladas.
 cd /d "%~dp0"
-python -m pip install --quiet scipy matplotlib
+python -m pip install --quiet -r requirements.txt
 python src\baixar_calibracao.py
 if not exist results\calibration\best_params.json (
   python src\calibrate_sa.py -j 3 --time-limit 45 --seeds 1-2
