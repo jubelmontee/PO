@@ -1,0 +1,68 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\tablename}{Tabela}\renewcommand{\figurename}{Figura}
+\usepackage{mathptmx}
+\usepackage[top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,caption,enumitem,needspace}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+\setlist{nosep,leftmargin=1.2em}
+
+\begin{document}
+
+\begin{center}
+{\large\bfseries UMA ANÁLISE COMPARATIVA ENTRE MÉTODO EXATO E SIMULATED ANNEALING PARA O PROBLEMA DE ROTEAMENTO DE VEÍCULOS CAPACITADOS}\\[8pt]
+Julia Belmonte \quad Luiz Felipe\\
+{\small Universidade Federal de São Paulo (UNIFESP) -- Instituto de Ciência e Tecnologia, São José dos Campos -- SP}
+\end{center}
+
+\textbf{1. Configuração experimental.}
+Os dois métodos foram aplicados às mesmas 14 instâncias do CVRPLIB (12 a 1000 clientes). A instância Leuven1 (3000 clientes) foi resolvida apenas pelo SA, pois o modelo compacto teria cerca de 9 milhões de variáveis binárias.
+\begin{itemize}
+\item \textbf{Exato}: formulação de fluxo de commodity única em AMPL, resolvida pelo Gurobi 13.0.3, com limite de 3600\,s e 1 \textit{thread}, num Apple M2 com 8\,GB de RAM.
+\item \textbf{Simulated Annealing} (Python): solução inicial de Clarke \& Wright; vizinhanças \textit{relocate}, \textit{swap}, 2-opt, 2-opt* e or-opt, com o segundo cliente sorteado entre os $k=20$ vizinhos mais próximos (lista granular); capacidade tratada por penalidade adaptativa; resfriamento geométrico parametrizado pelo tempo, $T(\tau)=T_0\,(T_f/T_0)^{\tau}$, em que $\tau$ é a fração do tempo decorrida; e uma descida final de reparo e polimento. Os parâmetros foram calibrados num fatorial de 36 configurações em três instâncias que não entram nos resultados (A-n33-k5, A-n54-k7 e X-n125-k30). A configuração vencedora foi $p_0=0{,}02$ (probabilidade inicial de aceitar uma piora média), $T_f=10^{-3}T_0$ e um único ciclo de resfriamento.
+\item \textbf{Protocolo}: o SA para ao atingir $t_{\max}=\min(3600,\max(60,n))$\,s, sem nunca passar do tempo dado ao exato. Foram feitas 10 execuções independentes por instância (sementes 1 a 10), 3 simultâneas, num AMD Ryzen 3 PRO 4450U. Toda solução foi validada (cada cliente visitado uma vez, capacidade respeitada) e seu custo recalculado de forma independente. Desvio $=(\text{custo}-\text{BKS})/\text{BKS}$; $t^*$ é o tempo médio até a melhor solução de cada execução.
+\end{itemize}
+Como os métodos rodaram em máquinas diferentes, a comparação de tempo é indicativa; a comparação de qualidade não depende do hardware.
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{1.9pt}
+\caption{Método exato (AMPL + Gurobi, 3600\,s) $\times$ Simulated Annealing (10 execuções por instância).}
+\label{tab:comp}
+\begin{tabular}{lrr|rrrrrc|rrrrrr}
+\toprule
+ & & & \multicolumn{6}{c|}{Método exato} & \multicolumn{6}{c}{Simulated Annealing} \\
+Instância & $n$ & Ót./BKS & UB & LB & Gap\% & Desv.\% & $t$ (s) & St. & Melhor & Média & Desv.\%$_{\min}$ & Desv.\%$_{\mu}$ & Gap$_{\text{LB}}$\% & $t^*$ (s) \\
+\midrule
+\input{linhas.tex}
+\bottomrule
+\end{tabular}\\[2pt]
+{\scriptsize $^*$\,BKS sem otimalidade provada. St.: O = ótimo provado; L = parou no limite de tempo. Gap $=(\text{UB}-\text{LB})/\text{UB}$. Gap$_{\text{LB}}=(\text{melhor SA}-\text{LB})/\text{melhor SA}$: limite superior \emph{provado} da distância do SA ao ótimo. $t^*$: tempo médio até a melhor solução; o SA roda até $t_{\max}=\min(3600,\max(60,n))$\,s.}
+\end{table}
+
+\needspace{6\baselineskip}\textbf{2. Análise dos resultados.}
+\begin{itemize}
+\item \textbf{Pequenas ($n\le 31$):} os dois métodos chegam ao ótimo. O exato o \emph{prova} (gap 0) em 0,3 a 1.090\,s. O SA o encontra em 49 de 50 execuções (9 de 10 na E-n30-k3), com $t^*\le 25$\,s. Os 60\,s registrados para o SA nessas instâncias não indicam lentidão: o critério de parada é por tempo, e a medida comparável ao tempo do exato é $t^*$.
+\item \textbf{Médias (A-n45 a A-n80):} o exato para no limite de 1\,h, com gap de 6,2\% a 8,4\% e solução de 1,2\% a 4,3\% acima do ótimo. A melhor execução do SA atinge o ótimo em A-n45-k6 e A-n60-k9 e fica a 0,17\% dele em A-n80-k10; a média fica entre 0,44\% e 1,11\%.
+\item \textbf{Grandes e muito grandes (100 a 1000 clientes):} o exato termina de 1,5\% a 9,1\% acima do BKS (1.800\% no X-n1001-k43: com 2 milhões de variáveis, o Gurobi só obteve em 1\,h uma solução trivial de 999 rotas, quase um veículo por cliente, e nenhum limitante inferior). A média do SA fica entre 0,43\% e 3,92\%, menor que o desvio do exato em todas as 6 instâncias, com desvio-padrão abaixo de 0,6\% do custo. Na Leuven1, o SA chega a 3,24\% do BKS.
+\item \textbf{Garantia de qualidade do SA:} o SA não prova otimalidade, mas o limitante inferior (LB) produzido pelo exato permite certificar suas soluções. Nas 8 instâncias em que o exato parou no limite de tempo, a distância da melhor solução do SA ao ótimo tem limite superior provado entre 3,1\% e 8,7\% (coluna Gap$_{\text{LB}}$), sempre abaixo do gap do próprio exato. Como o LB da formulação compacta é fraco, essa garantia é conservadora: na A-n45-k6 o SA atingiu o ótimo, mas a garantia certificada é de 4,45\%.
+\item \textbf{Teste estatístico:} o teste de Wilcoxon pareado (desvio do exato $\times$ desvio médio do SA, 14 instâncias, com os 4 empates descartados) dá $W=1$ e $p=0{,}0069$. O SA tem desvio significativamente menor ao nível de 1\%. A única diferença a favor do exato é a E-n30-k3 (0,06\%).
+\item \textbf{Tempo:} a partir de 44 clientes o exato consome todo o limite de 3600\,s sem provar o ótimo. O tempo até a melhor solução do SA cresce de forma aproximadamente linear com $n$ (46\,s com 79 clientes, 871\,s com 1000).
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.62\textwidth]{desvio_por_n.pdf}
+\caption{Desvio em relação ao ótimo/BKS em função de $n$. O ponto do exato no X-n1001-k43 (1.800\%) foi omitido.}
+\end{figure}
+
+\textbf{3. Conclusão parcial.}
+O método exato é a escolha certa quando é preciso certificar a otimalidade, o que é viável até cerca de 30 clientes. Acima disso, o Simulated Annealing é superior em qualidade e em tempo: encontra soluções melhores que as do exato em uma fração do tempo, com qualidade certificável pelo limitante do exato, e mantém desvios baixos até 3000 clientes, faixa em que o modelo compacto não chega nem a uma solução competitiva.
+
+\end{document}

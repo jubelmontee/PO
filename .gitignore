@@ -1,5 +1,7 @@
-.venv/
 __pycache__/
 *.pyc
+.venv/
 results/logs/
-.DS_Store
+*.aux
+*.log
+*.out

@@ -32,9 +32,15 @@ com o exato, que rodou 4 instâncias em paralelo.
 | λ | ×/÷ 1,2 a cada 100 it. | ×/÷ 1,05 a cada max(100, n) it. | o ajuste brusco "esquentava" a busca mesmo com T baixo |
 | Fim de ciclo | — | **reparo + polimento**: descida estrita com λ alto (≤ 5% do ciclo) | nas X grandes (carga média 98,6% da capacidade) o fim do ciclo terminava inviável |
 
-Parâmetros padrão (até a calibração): p0 = 0,05; T_f = 0,01·T0; C = 5 ciclos; ρ = 0,1; k = 20 vizinhos.
+Parâmetros padrão do código: p0 = 0,05; T_f = 0,01·T0; C = 5 ciclos; ρ = 0,1; k = 20 vizinhos.
 
-## Prévia (20 s por execução, 2 sementes, máquina de 2 núcleos – NÃO são os resultados finais)
+**Configuração calibrada (usada nos resultados finais, `results/calibration/best_params.json`):** p0 = 0,02; T_f = 0,001·T0; **1 único ciclo** (portanto sem reaquecimento); k = 20.
+
+## Resultados finais
+
+10 execuções por instância, t_max = min(3600, max(60, n)) s, AMD Ryzen 3 PRO 4450U (o exato rodou num Apple M2). Tabela completa em `results/tabela_comparacao.md`; PDF em `entregas/Etapa6_Comparacao_Exato_x_SA.pdf`. Teste de Wilcoxon (desvio do exato × desvio médio do SA): W = 1, p = 0,0069.
+
+## Prévia antiga (20 s por execução, 2 sementes – substituída pelos resultados finais acima)
 
 | Instância | Exato (3600 s): desvio | SA (20 s): desvio médio |
 |---|---:|---:|
