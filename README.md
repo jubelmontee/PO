@@ -44,6 +44,7 @@ tem matriz explícita. O custo de cada BKS foi recalculado e confere com o publi
 | `data/raw/`, `data/dat/` | instâncias CVRPLIB e arquivos de dados do AMPL |
 | `results/exact/`, `results/sa/`, `results/calibration/` | resultados brutos (um JSON por execução, com as rotas) |
 | `results/tabela_exato.md`, `tabela_comparacao.md`, `comparacao.csv`, `figs/` | tabelas e figuras |
+| `artigo/` | artigo final (template SBPO 2025): `artigo.tex`, `referencias.bib`, figuras e PDF |
 | `entregas/` | PDF da Etapa 6 e fonte LaTeX |
 | `docs/` | histórico do método exato e textos das etapas anteriores |
 
@@ -61,6 +62,7 @@ python src/baixar_calibracao.py
 python src/calibrate_sa.py -j 3 --time-limit 45 --seeds 1-2   # ~1 h
 python src/run_sa.py -j 3 --params results/calibration/best_params.json   # ~5 h
 python src/make_table_sa.py
+python src/make_figs_artigo.py                              # figura de convergência do artigo
 python src/sa.py A-n32-k5 --seed 1 --time-limit 30            # teste rápido
 ```
 

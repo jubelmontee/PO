@@ -1,0 +1,262 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage{sbpo-template}
+\usepackage[brazil]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{url}
+\usepackage[square]{natbib}
+\usepackage{indentfirst}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\includegraphics[scale=0.32]{sbpo2025-header-logo.png}}
+\renewcommand{\headruleskip}{-1mm}
+\setlength\headheight{86pt}
+\addtolength{\textheight}{-86pt}
+\setlength{\headsep}{5mm}
+\setlength{\footskip}{4.08003pt}
+\floatname{algorithm}{Algoritmo}
+\renewcommand{\algorithmicrequire}{\textbf{Entrada:}}
+\renewcommand{\algorithmicensure}{\textbf{Saída:}}
+
+\begin{document}
+
+\title{UMA ANÁLISE COMPARATIVA ENTRE MÉTODO EXATO E \textit{SIMULATED ANNEALING} PARA O PROBLEMA DE ROTEAMENTO DE VEÍCULOS CAPACITADOS}
+
+\maketitle
+\thispagestyle{fancy}
+
+\author{
+\name{Julia Souza Belmonte Lopes}
+\institute{Universidade Federal de São Paulo (UNIFESP) -- Instituto de Ciência e Tecnologia}
+\iaddress{São José dos Campos -- SP}
+}
+
+\author{
+\name{Luiz Felipe de Jesus Silva}
+\institute{Universidade Federal de São Paulo (UNIFESP) -- Instituto de Ciência e Tecnologia}
+\iaddress{São José dos Campos -- SP}
+}
+
+\vspace{8mm}
+\begin{resumo}
+Este trabalho compara um método exato e uma metaheurística para o Problema de Roteamento de Veículos Capacitados (CVRP) em 15 instâncias do CVRPLIB, de 12 a 3000 clientes. O método exato é uma formulação compacta de fluxo de commodity única, escrita em AMPL e resolvida pelo Gurobi com limite de 3600 s. A metaheurística é um \textit{Simulated Annealing} com vizinhança granular, penalidade adaptativa de capacidade, resfriamento parametrizado pelo tempo e polimento por busca local, com parâmetros calibrados em instâncias separadas. O modelo exato prova a otimalidade até 31 clientes; acima disso, termina com gaps de 6\% a 15\%. O \textit{Simulated Annealing} atinge o ótimo em 49 de 50 execuções nas instâncias pequenas e mantém desvio médio de 0,4\% a 3,9\% em relação às melhores soluções conhecidas nas maiores, com orçamento de tempo menor. Os limitantes inferiores do método exato certificam a qualidade das soluções da metaheurística.
+\end{resumo}
+
+\bigskip
+\begin{palchaves}
+Roteamento de veículos. \textit{Simulated Annealing}. Programação inteira mista.
+
+\bigskip
+\noindent{Tópicos: OC -- Otimização Combinatória; MH -- Metaheurísticas; L\&T -- Logística e Transportes.}
+\end{palchaves}
+
+\vspace{8mm}
+
+\begin{abstract}
+This work compares an exact method and a metaheuristic for the Capacitated Vehicle Routing Problem (CVRP) on 15 CVRPLIB instances with 12 to 3000 customers. The exact method is a compact single-commodity flow formulation written in AMPL and solved by Gurobi with a 3600 s time limit. The metaheuristic is a Simulated Annealing with a granular neighborhood, an adaptive capacity penalty, time-parameterized cooling and local search polishing, with parameters tuned on separate instances. The exact model proves optimality up to 31 customers; beyond that, it stops with gaps of 6\% to 15\%. Simulated Annealing reaches the optimum in 49 out of 50 runs on the small instances and keeps a mean deviation of 0.4\% to 3.9\% from the best known solutions on the larger ones, with a smaller time budget. The lower bounds from the exact method certify the quality of the metaheuristic solutions.
+\end{abstract}
+
+\bigskip
+\begin{keywords}
+Vehicle routing. Simulated Annealing. Mixed integer programming.
+
+\bigskip
+\noindent{Paper topics: Combinatorial Optimization; Metaheuristics; Logistics and Transportation.}
+\end{keywords}
+
+\newpage
+\section{Introdução}
+
+O Problema de Roteamento de Veículos Capacitados (CVRP, do inglês \textit{Capacitated Vehicle Routing Problem}) consiste em definir rotas para uma frota homogênea de veículos que parte de um depósito e atende clientes com demandas conhecidas. Cada cliente é visitado exatamente uma vez, cada rota começa e termina no depósito e a carga de uma rota não pode exceder a capacidade $Q$ do veículo. O objetivo é minimizar a distância total percorrida. Desde a formulação de \citet{dantzig1959}, o problema se tornou central em logística e é um dos mais estudados da otimização combinatória \citep{laporte2009,toth2014}. Por ser NP-difícil, os métodos exatos provam a otimalidade apenas até certo tamanho de instância, e as aplicações maiores dependem de heurísticas e metaheurísticas.
+
+Este trabalho compara, nas mesmas instâncias e com a mesma definição do problema, duas abordagens: (i) um modelo de programação linear inteira mista (PLIM) compacto, com variáveis de fluxo de commodity única \citep{gavish1978}, resolvido pelo Gurobi via AMPL; e (ii) um \textit{Simulated Annealing} (SA) \citep{kirkpatrick1983} com lista granular de vizinhos \citep{toth2003}, penalidade adaptativa de capacidade e resfriamento parametrizado pelo tempo. As 15 instâncias vêm do CVRPLIB e vão de 12 a 3000 clientes, o que permite observar em que ponto o método exato deixa de ser competitivo.
+
+As contribuições são: a comparação empírica entre as formulações de fluxo de commodity única e MTZ \citep{miller1960,kara2004}; um SA em Python com avaliação incremental dos movimentos, cuja descrição corresponde exatamente ao código usado nos experimentos; e um protocolo experimental com calibração em instâncias separadas, 10 execuções independentes, certificação da qualidade do SA pelos limitantes inferiores do método exato e teste de Wilcoxon. O código, as instâncias e os resultados brutos estão disponíveis em \url{https://github.com/jubelmontee/PO}.
+
+O artigo está organizado assim: a Seção~\ref{sec:rev} revisa a literatura; a Seção~\ref{sec:modelo} apresenta o modelo exato; a Seção~\ref{sec:sa}, o SA; a Seção~\ref{sec:exp} descreve os experimentos; a Seção~\ref{sec:res} discute os resultados; e a Seção~\ref{sec:conc} conclui.
+
+\section{Revisão da literatura}\label{sec:rev}
+
+\textbf{Métodos exatos.} Os melhores algoritmos exatos para o CVRP são do tipo \textit{branch-cut-and-price}. \citet{pessoa2020} propuseram um resolvedor genérico que combina geração de colunas com relaxação \textit{ng-path}, cortes de capacidade arredondados, cortes \textit{rank-1} e enumeração de rotas, fornecendo além da solução um limitante inferior forte. A biblioteca VRPSolverEasy \citep{errami2024} torna esse resolvedor acessível em Python, mas o tempo e a memória ainda crescem muito com o tamanho da instância. Formulações compactas, resolvidas diretamente por um resolvedor de PLIM, são bem mais simples de implementar. As duas famílias clássicas eliminam subciclos com variáveis de carga: as restrições MTZ \citep{miller1960}, com o fortalecimento de \citet{kara2004}, e as formulações de fluxo de commodity única \citep{gavish1978}, que usam uma variável de fluxo por arco. Ambas têm relaxação linear fraca, o que limita o tamanho das instâncias resolvidas na otimalidade.
+
+\textbf{Metaheurísticas de referência.} O estado da arte em qualidade de solução inclui a busca genética híbrida HGS, com a vizinhança SWAP* \citep{vidal2022}, o método SISR, de remoção e reinserção de sequências de clientes com critério de aceitação do tipo \textit{simulated annealing} \citep{christiaens2020}, e o FILO, uma busca local iterada com otimizações localizadas que escala para dezenas de milhares de clientes \citep{accorsi2021}. Para instâncias muito grandes, \citet{arnold2019} mostraram que heurísticas baseadas em busca local, com estruturas de dados que restringem a vizinhança, resolvem problemas com até 30 mil clientes; esse trabalho introduziu as instâncias belgas, entre elas a Leuven1, usada aqui. \citet{fitzpatrick2024} combinam aprendizado de máquina e PLIM, observando que métodos puramente aprendidos perdem qualidade com centenas de clientes.
+
+\textbf{\textit{Simulated Annealing} aplicado ao CVRP.} O SA aceita soluções piores com probabilidade que decresce com a temperatura, segundo o critério de Metropolis \citep{metropolis1953,kirkpatrick1983}. \citet{ilhan2020} propôs um SA populacional, que reduz a dependência da solução inicial, e depois acrescentou um operador de cruzamento \citep{ilhan2021}. \citet{arce2025} estudaram o reaquecimento e diferentes taxas de resfriamento no CVRP homogêneo e concluíram que temperatura inicial, resfriamento, critério de parada e vizinhança determinam a qualidade e o tempo. \citet{yang2026} combinam o SA com agrupamento de clientes. Esses trabalhos indicam que o desempenho do SA depende da vizinhança e do controle da temperatura, o que orientou as escolhas da Seção~\ref{sec:sa}.
+
+\section{Definição do problema e modelo exato}\label{sec:modelo}
+
+Seja $V=\{0,1,\dots,n\}$ o conjunto de nós, em que 0 é o depósito e $V_c=V\setminus\{0\}$ os clientes, com demanda $q_i>0$ ($q_0=0$) e capacidade $Q$. A distância $c_{ij}$ é euclidiana arredondada ao inteiro mais próximo (convenção TSPLIB), exceto na E-n13-k4, cuja matriz é dada explicitamente. A frota tem entre $K_{\min}$ e $K_{\max}$ veículos: nos conjuntos clássicos E e A ela é fixa ($K_{\min}=K_{\max}=K$, o sufixo do nome da instância); no conjunto X e na Leuven1 ela é livre, com $K_{\min}=\lceil\sum_i q_i/Q\rceil$ e $K_{\max}=n$ \citep{uchoa2017}. A distinção importa: na E-n30-k3 com frota livre existe uma solução de custo 503 com 4 rotas, menor que o ótimo publicado (534) com 3 veículos. Os arcos entre clientes cujas demandas somadas excedem $Q$ são eliminados \textit{a priori}: $A=\{(i,j)\in V\times V: i\neq j,\ (i=0 \lor j=0 \lor q_i+q_j\le Q)\}$.
+
+As variáveis são $x_{ij}\in\{0,1\}$, que indica se algum veículo percorre o arco $(i,j)$, e $f_{ij}\ge 0$, a carga a bordo ao percorrer $(i,j)$, definida para $j\neq 0$ (o veículo volta vazio). O modelo de fluxo de veículos com dois índices e fluxo de commodity única é:
+\begin{align}
+\min\ & \textstyle\sum_{(i,j)\in A} c_{ij}\,x_{ij} \label{eq:obj}\\
+\text{s.a.}\ & \textstyle\sum_{j:(i,j)\in A} x_{ij} = 1 \quad \forall i\in V_c, \qquad \sum_{i:(i,j)\in A} x_{ij} = 1 \quad \forall j\in V_c \label{eq:grau}\\
+& \textstyle\sum_{j:(0,j)\in A} x_{0j} = \sum_{i:(i,0)\in A} x_{i0}, \qquad K_{\min} \le \sum_{j:(0,j)\in A} x_{0j} \le K_{\max} \label{eq:frota}\\
+& \textstyle\sum_{h:(h,i)\in A} f_{hi} - \sum_{j:(i,j)\in A,\,j\neq 0} f_{ij} = q_i \quad \forall i\in V_c \label{eq:fluxo}\\
+& q_j\,x_{ij} \le f_{ij} \le (Q-q_i)\,x_{ij} \quad \forall (i,j)\in A,\ j\neq 0 \label{eq:acopl}\\
+& x_{ij}\in\{0,1\},\ f_{ij}\ge 0. \nonumber
+\end{align}
+
+A função~\eqref{eq:obj} minimiza a distância total. As restrições~\eqref{eq:grau} garantem que cada cliente tenha exatamente um sucessor e um predecessor; \eqref{eq:frota} igualam saídas e retornos ao depósito e limitam a frota; \eqref{eq:fluxo} fazem cada cliente reter sua demanda; e \eqref{eq:acopl} só permitem fluxo em arcos usados e limitam a carga. Como $q_i>0$ para todo cliente (verificado nas instâncias usadas), um ciclo apenas entre clientes exigiria que a carga diminuísse a cada nó e voltasse ao valor inicial, o que é impossível: \eqref{eq:fluxo}--\eqref{eq:acopl} eliminam subciclos e impõem a capacidade ao mesmo tempo. O modelo tem $|A|\approx n^2$ variáveis binárias, outras tantas contínuas e cerca de $2n^2$ restrições, o que dá cerca de 2 milhões de variáveis para $n=1000$.
+
+\textbf{Escolha da formulação.} A formulação MTZ com carga fortalecida \citep{kara2004} também foi implementada e as duas foram comparadas no conjunto E, com o HiGHS e 120 s de limite (Tabela~\ref{tab:form}). A formulação de fluxo teve relaxação linear mais forte em três das quatro instâncias e resolveu E-n22-k4 e E-n23-k3 muito mais rápido, ao custo de cerca de duas vezes mais variáveis; por isso foi adotada.
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Formulações MTZ e de fluxo de commodity única no conjunto E (HiGHS, limite de 120 s). Gap LP = (ótimo $-$ LP)/ótimo.}
+\label{tab:form}
+\begin{tabular}{lrrrrr}
+\toprule
+Instância & Ótimo & LP MTZ (gap) & LP fluxo (gap) & Tempo MTZ & Tempo fluxo \\
+\midrule
+E-n13-k4 & 247 & 226,0 (8,5\%) & 238,3 (3,5\%) & 0,6 s & 0,6 s \\
+E-n22-k4 & 375 & 308,5 (17,7\%) & 330,6 (11,8\%) & $>$120 s & 5,0 s \\
+E-n23-k3 & 569 & 515,0 (9,5\%) & 489,8 (13,9\%) & 19,9 s & 1,0 s \\
+E-n30-k3 & 534 & 347,0 (35,0\%) & 433,6 (18,8\%) & $>$120 s & $>$120 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{\textit{Simulated Annealing}}\label{sec:sa}
+
+\textbf{Representação e solução inicial.} Uma solução é uma lista de rotas (sequências de clientes), com a carga de cada rota e, para cada cliente, a rota e a posição em que está. A solução inicial é obtida pelo algoritmo de economias de \citet{clarke1964}, versão paralela; para $n>1000$, apenas os pares da lista granular entram nas economias. Com frota fixa, as rotas excedentes (as de menor carga) são dissolvidas e seus clientes reinseridos na posição mais barata, preferindo posições que respeitem a capacidade.
+
+\textbf{Vizinhanças.} A cada iteração sorteia-se um cliente $i$ e um cliente $j$ entre os $k=20$ vizinhos mais próximos de $i$ (lista granular, \citealp{toth2003}), além de um dos movimentos, com probabilidades iguais: \textit{relocate} (move $i$ para junto de $j$), \textit{swap} (troca $i$ e $j$), 2-opt (inverte um trecho, se $i$ e $j$ estão na mesma rota) ou 2-opt* (troca as caudas das duas rotas, se estão em rotas diferentes) e or-opt (move um bloco de 2 ou 3 clientes iniciado em $i$, com inversão opcional). Com frota livre, há ainda, com probabilidade 0,02, o movimento de abrir uma rota com $i$ sozinho; rotas esvaziadas são removidas, e com frota fixa os movimentos que esvaziariam uma rota são proibidos. Os movimentos entre rotas são avaliados em $O(1)$ e os intra-rota em $O(L)$, em que $L$ é o tamanho da rota, de modo que o custo de uma iteração não depende de $n$.
+
+\textbf{Função de avaliação e penalidade.} A busca pode atravessar soluções inviáveis, avaliadas por $F(s)=\sum_{r\in s}\text{custo}(r)+\lambda\sum_{r\in s}\max\{0,\text{carga}(r)-Q\}$. O peso $\lambda$ começa igual à distância média entre um cliente e seus vizinhos granulares e, a cada $\max(100,n)$ iterações, é multiplicado por 1,05 se menos de 50\% das soluções visitadas foram viáveis e dividido por 1,05 caso contrário. A melhor solução registrada é sempre viável.
+
+\textbf{Temperatura.} Um vizinho com variação $\Delta F$ é aceito se $\Delta F\le 0$ ou, caso contrário, com probabilidade $e^{-\Delta F/T}$ (critério de Metropolis). A temperatura inicial é $T_0=-\bar\Delta^+/\ln p_0$, em que $\bar\Delta^+$ é a piora média de distância em 1000 movimentos aleatórios a partir da solução inicial. O resfriamento é geométrico, mas parametrizado pelo tempo: $T(\tau)=T_s\,(T_f/T_s)^{\tau}$, em que $\tau\in[0,1]$ é a fração decorrida do ciclo e $T_f=\rho_f T_0$. Uma versão preliminar, com resfriamento por patamares de iterações, levava a temperatura a quase zero em menos de um segundo e transformava o SA em uma descida gulosa; amarrar o resfriamento ao tempo garante que todo o orçamento seja usado no recozimento.
+
+\textbf{Ciclos, polimento e parada.} O tempo disponível após a construção é dividido em $C$ ciclos que somam 98\% dele. Ao fim de cada ciclo, uma descida estrita (só aceita $\Delta F<0$) com $\lambda$ multiplicado por 10, limitada a 5\% do ciclo, repara a capacidade e polimenta a solução corrente; em seguida a busca recomeça da melhor solução viável com $T_s=\rho\,T_0$. A configuração calibrada usa $C=1$: há um ciclo principal, o polimento e uma fase residual reaquecida a $0{,}1\,T_0$ até o tempo limite $t_{\max}=\min(3600,\max(60,n))$ segundos. Toda solução final é validada (cada cliente visitado uma vez e capacidade respeitada) e tem o custo recalculado. O Algoritmo~\ref{alg:sa} resume o método.
+
+\begin{algorithm}[ht]
+\caption{\textit{Simulated Annealing} com resfriamento parametrizado pelo tempo}\label{alg:sa}
+\small
+\begin{algorithmic}[1]
+\Require instância, $t_{\max}$, $p_0$, $\rho_f$, $C$, $\rho$
+\State $s\gets$ ClarkeWright(); ajusta a frota se fixa; $s^*\gets s$ se viável
+\State $T_0\gets -\bar\Delta^+/\ln p_0$; $T_s\gets T_0$; $\lambda\gets$ distância média aos vizinhos granulares
+\While{tempo $< t_{\max}$}
+  \State sorteia $i$, $j\in$ granular($i$) e um movimento $m$; calcula $\Delta F$ incrementalmente
+  \If{$\Delta F\le 0$ \textbf{or} rand() $< e^{-\Delta F/T}$} aplica $m$; \textbf{if} $s$ viável e custo($s$) $<$ custo($s^*$) \textbf{then} $s^*\gets s$ \EndIf
+  \State a cada $\max(100,n)$ iterações: ajusta $\lambda$ (fator 1,05; alvo de 50\% viáveis)
+  \State $T\gets T_s\,(\rho_f T_0/T_s)^{\tau}$, com $\tau$ = fração decorrida do ciclo
+  \If{fim do ciclo} reparo e polimento de $s$; atualiza $s^*$; $s\gets s^*$; $T_s\gets\rho\,T_0$ \EndIf
+\EndWhile
+\State \Return $s^*$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Reprodutibilidade.} A semente controla todos os sorteios, mas, como a temperatura depende do relógio, o número de iterações em cada fase varia com a máquina e com a carga do computador; a mesma semente pode, portanto, gerar soluções diferentes. Os resultados brutos de cada execução (custo, rotas, trajetória da melhor solução e número de iterações) estão no repositório.
+
+\section{Experimentos computacionais}\label{sec:exp}
+
+\textbf{Instâncias.} Foram usadas 15 instâncias do CVRPLIB \citep{cvrplib} em cinco faixas de tamanho (Tabela~\ref{tab:inst}): quatro do conjunto E, quatro do conjunto A, seis do conjunto X \citep{uchoa2017} e a Leuven1 \citep{arnold2019}. O custo de cada melhor solução conhecida (BKS) foi recalculado a partir das rotas publicadas e coincidiu com o valor do CVRPLIB em todas as instâncias. A Leuven1 foi resolvida apenas pelo SA, pois o modelo compacto teria cerca de 9 milhões de variáveis binárias.
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Instâncias de teste ($n$ clientes, capacidade $Q$, frota e ótimo/BKS). $^*$BKS sem otimalidade provada.}
+\label{tab:inst}
+\begin{tabular}{llrrlr|llrrlr}
+\toprule
+Faixa & Instância & $n$ & $Q$ & Frota & Ót./BKS & Faixa & Instância & $n$ & $Q$ & Frota & Ót./BKS \\
+\midrule
+Pequena & E-n13-k4 & 12 & 6000 & = 4 & 247 & Grande & X-n101-k25 & 100 & 206 & $\geq$ 25 & 27.591 \\
+Pequena & E-n22-k4 & 21 & 6000 & = 4 & 375 & Grande & X-n153-k22 & 152 & 144 & $\geq$ 22 & 21.220 \\
+Pequena & E-n23-k3 & 22 & 4500 & = 3 & 569 & Grande & X-n200-k36 & 199 & 402 & $\geq$ 36 & 58.578 \\
+Pequena & E-n30-k3 & 29 & 4500 & = 3 & 534 & Muito grande & X-n303-k21 & 302 & 794 & $\geq$ 21 & 21.736$^*$ \\
+Média & A-n32-k5 & 31 & 100 & = 5 & 784 & Muito grande & X-n502-k39 & 501 & 13 & $\geq$ 39 & 69.226$^*$ \\
+Média & A-n45-k6 & 44 & 100 & = 6 & 944 & Muito grande & X-n1001-k43 & 1000 & 131 & $\geq$ 43 & 72.332$^*$ \\
+Média & A-n60-k9 & 59 & 100 & = 9 & 1.354 & Massiva & Leuven1 & 3000 & 25 & $\geq$ 203 & 192.848$^*$ \\
+Média & A-n80-k10 & 79 & 100 & = 10 & 1.763 &  & & & & &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Método exato.} O modelo da Seção~\ref{sec:modelo} foi escrito em AMPL \citep{fourer2003} e resolvido pelo Gurobi 13.0.3 \citep{gurobi2026}, com 1 \textit{thread}, limite de 3600 s e critério de otimalidade UB $-$ LB $<1$ (custos inteiros), num Apple M2 com 8 GB de RAM, com quatro instâncias em paralelo. Registram-se a melhor solução (UB), o melhor limitante inferior (LB), o gap $(\text{UB}-\text{LB})/\text{UB}$ e o tempo de relógio do resolvedor. Uma rodada preliminar com o HiGHS e limite de 60 s, apresentada em etapa anterior do projeto, deixou seis instâncias sem solução viável e foi substituída por esta.
+
+\textbf{\textit{Simulated Annealing}.} Implementado em Python e executado num AMD Ryzen 3 PRO 4450U (Windows), com três execuções simultâneas. O orçamento $t_{\max}=\min(3600,\max(60,n))$ s nunca excede o do método exato. Cada instância foi resolvida 10 vezes, com as sementes 1 a 10, totalizando 150 execuções. Registram-se o melhor custo, a média, o desvio-padrão amostral, o desvio em relação ao ótimo/BKS, $(\text{custo}-\text{BKS})/\text{BKS}$, e o tempo até a melhor solução ($t^*$).
+
+\textbf{Calibração.} Os parâmetros foram escolhidos num fatorial completo de 36 configurações, $p_0\in\{0{,}02;\,0{,}05;\,0{,}2\}$, $\rho_f\in\{10^{-2};\,10^{-3}\}$, $C\in\{1,5,10\}$ e $\rho\in\{0{,}1;\,0{,}5\}$, avaliadas em três instâncias que não fazem parte do conjunto de teste (A-n33-k5, A-n54-k7 e X-n125-k30), com duas sementes e 45 s por execução (216 execuções). A configuração de menor desvio médio foi $p_0=0{,}02$, $\rho_f=10^{-3}$, $C=1$ e $\rho=0{,}1$ (0,34\%). A segunda colocada ficou praticamente empatada (0,35\%), o ranking foi decidido sobretudo pela X-n125-k30, já que a A-n33-k5 atingiu o ótimo em todas as execuções e a A-n54-k7 em 60\% delas, e $p_0$ e $\rho_f$ ficaram no limite inferior da grade, o que sugere estender a busca em trabalhos futuros.
+
+\section{Resultados e discussão}\label{sec:res}
+
+A Tabela~\ref{tab:res} reúne os resultados. Todas as 14 soluções do método exato e as 150 do SA foram validadas.
+
+\begin{table}[ht]
+\centering\scriptsize\setlength{\tabcolsep}{2.1pt}
+\caption{Método exato (Gurobi, 3600 s) $\times$ \textit{Simulated Annealing} (10 execuções). Gap em negrito: ótimo provado. Gap$_{\text{LB}}=(\bar z_{SA}-\text{LB})/\bar z_{SA}$: limite superior provado do gap de otimalidade da solução média do SA, na mesma medida do gap do exato. Tempos em segundos. $^*$BKS sem otimalidade provada.}
+\label{tab:res}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrr|rrrrr|rrrrrrr}
+\toprule
+ & & & \multicolumn{5}{c|}{Método exato} & \multicolumn{7}{c}{\textit{Simulated Annealing}} \\
+Instância & $n$ & Ót./BKS & UB & LB & Gap\% & Desv.\% & $t$ & Melhor & Média & DP & Desv.\%$_{\min}$ & Desv.\%$_{\mu}$ & Gap$_{\text{LB}}$\% & $t^*$ \\
+\midrule
+E-n13-k4 & 12 & 247 & 247 & 247 & \textbf{0,00} & 0,00 & 0,3 & 247 & 247,0 & 0,0 & 0,00 & 0,00 & 0,00 & 0,0 \\
+E-n22-k4 & 21 & 375 & 375 & 375 & \textbf{0,00} & 0,00 & 4,9 & 375 & 375,0 & 0,0 & 0,00 & 0,00 & 0,00 & 9,2 \\
+E-n23-k3 & 22 & 569 & 569 & 569 & \textbf{0,00} & 0,00 & 0,5 & 569 & 569,0 & 0,0 & 0,00 & 0,00 & 0,00 & 10 \\
+E-n30-k3 & 29 & 534 & 534 & 534 & \textbf{0,00} & 0,00 & 1.090 & 534 & 534,3 & 0,9 & 0,00 & 0,06 & 0,06 & 25 \\
+\midrule
+A-n32-k5 & 31 & 784 & 784 & 784 & \textbf{0,00} & 0,00 & 770 & 784 & 784,0 & 0,0 & 0,00 & 0,00 & 0,00 & 16 \\
+A-n45-k6 & 44 & 944 & 985 & 902 & 8,43 & 4,34 & 3.601 & 944 & 954,5 & 8,4 & 0,00 & 1,11 & 5,50 & 25 \\
+A-n60-k9 & 59 & 1.354 & 1.370 & 1.285 & 6,20 & 1,18 & 3.600 & 1.354 & 1.359,9 & 3,1 & 0,00 & 0,44 & 5,51 & 32 \\
+A-n80-k10 & 79 & 1.763 & 1.801 & 1.689 & 6,22 & 2,16 & 3.600 & 1.766 & 1.773,6 & 6,8 & 0,17 & 0,60 & 4,77 & 46 \\
+\midrule
+X-n101-k25 & 100 & 27.591 & 27.996 & 26.276 & 6,14 & 1,47 & 3.600 & 27.606 & 27.709,0 & 104,8 & 0,05 & 0,43 & 5,17 & 65 \\
+X-n153-k22 & 152 & 21.220 & 22.486 & 19.625 & 12,72 & 5,97 & 3.601 & 21.502 & 21.617,0 & 133,1 & 1,33 & 1,87 & 9,21 & 125 \\
+X-n200-k36 & 199 & 58.578 & 61.434 & 57.079 & 7,09 & 4,88 & 3.601 & 58.889 & 59.145,1 & 125,0 & 0,53 & 0,97 & 3,49 & 188 \\
+\midrule
+X-n303-k21 & 302 & 21.736$^*$ & 23.706 & 20.148 & 15,01 & 9,06 & 3.601 & 22.055 & 22.140,2 & 41,5 & 1,47 & 1,86 & 9,00 & 249 \\
+X-n502-k39 & 501 & 69.226$^*$ & 73.902 & 67.071 & 9,24 & 6,75 & 3.645 & 70.001 & 70.124,4 & 73,9 & 1,12 & 1,30 & 4,35 & 365 \\
+X-n1001-k43 & 1000 & 72.332$^*$ & 1.374.831 & -- & -- & 1.800,72 & 3.612 & 74.856 & 75.167,7 & 207,4 & 3,49 & 3,92 & -- & 871 \\
+\midrule
+Leuven1 & 3000 & 192.848$^*$ & -- & -- & -- & -- & -- & 199.100 & 199.567,9 & 285,1 & 3,24 & 3,48 & -- & 2.374 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Instâncias pequenas (até 31 clientes).} O método exato prova a otimalidade das cinco instâncias, em 0,3 s a 1.090 s. O SA encontra o ótimo em 49 das 50 execuções (9 de 10 na E-n30-k3), mas não tem como certificá-lo. Nessa faixa, o método exato é a escolha natural.
+
+\textbf{Instâncias médias (44 a 79 clientes).} O exato esgota o limite de 3600 s com gap de 6,2\% a 8,4\% e solução de 1,2\% a 4,3\% acima do ótimo. A melhor execução do SA atinge o ótimo na A-n45-k6 (3 de 10 execuções) e na A-n60-k9 (1 de 10) e fica a 0,17\% dele na A-n80-k10; a média fica entre 0,44\% e 1,11\%.
+
+\textbf{Instâncias grandes e muito grandes (100 a 1000 clientes).} O exato termina de 1,5\% a 9,1\% acima da BKS nas cinco instâncias de 100 a 501 clientes. Na X-n1001-k43, com cerca de 2 milhões de variáveis, o Gurobi obteve em uma hora apenas uma solução com 999 rotas, quase um veículo por cliente, e nenhum limitante inferior útil; essa instância deve ser considerada não resolvida pelo método exato, e não um resultado comparável. A média do SA fica entre 0,43\% e 3,92\% acima da BKS, abaixo do desvio do exato em todas as seis instâncias, com desvio-padrão de no máximo 0,7\% do custo médio. Na Leuven1, o SA chega a 3,48\% da BKS em média. A Figura~\ref{fig:desvio} resume o comportamento por tamanho.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.66\textwidth]{figs/desvio_por_n.pdf}
+\caption{Desvio em relação ao ótimo/BKS em função de $n$ (escala logarítmica). O ponto do exato na X-n1001-k43 (1.800\%) foi omitido.}
+\label{fig:desvio}
+\end{figure}
+
+\textbf{Certificação pelo limitante inferior.} O LB do método exato é um limitante válido para o mesmo problema, com a mesma definição de frota, independentemente da máquina em que foi obtido. Nas oito instâncias em que o exato parou no limite de tempo com LB útil, ele certifica que o gap de otimalidade da solução média do SA, $(\bar z_{SA}-z^{\text{ót}})/\bar z_{SA}$, é de no máximo 3,5\% a 9,2\% (coluna Gap$_{\text{LB}}$), pois $z^{\text{ót}}\ge\text{LB}$; esse limite fica sempre abaixo do gap do próprio exato. A garantia é conservadora porque o LB da formulação compacta é fraco: na A-n45-k6, por exemplo, a melhor solução do SA é ótima, mas a garantia certificada para ela é de 4,45\%. Os dois métodos são, portanto, complementares: o SA fornece boas soluções, e o exato, a prova de sua qualidade.
+
+\textbf{Teste estatístico.} Nas 14 instâncias resolvidas pelos dois métodos, o desvio do exato foi comparado com o desvio médio do SA pelo teste dos postos sinalizados de Wilcoxon \citep{wilcoxon1945}. A hipótese nula é que a mediana das diferenças é zero. As quatro instâncias em que os dois métodos atingiram o ótimo produzem diferença nula e são descartadas, restando 10 pares; a única diferença favorável ao exato é a da E-n30-k3 (0,06 ponto percentual). Obteve-se $W=1$ e valor $p$ exato bilateral de 0,0039. Como as instâncias não são uma amostra aleatória, a conclusão vale para este conjunto de teste.
+
+\textbf{Tempo computacional.} A comparação de tempo exige distinguir três medidas: o tempo para \emph{provar} a otimalidade, que só o exato fornece; o orçamento total, de 3600 s para o exato e $\max(60,n)$ s para o SA; e o tempo até a melhor solução. Neste último, o $t^*$ do SA não mede velocidade, pois acompanha o resfriamento, que é proporcional a $t_{\max}$. A Figura~\ref{fig:conv} mostra que, nos primeiros 15\% a 20\% do orçamento, a temperatura ainda é alta e a melhor solução viável continua sendo a de Clarke-Wright; a maior parte do ganho ocorre entre 15\% e 40\% do tempo, e o restante traz melhorias pequenas, inclusive a do polimento final. O tempo até a melhor solução do exato não foi registrado. Por isso, a conclusão sobre tempo é relativa ao orçamento: com um orçamento de 60 a 3000 s, o SA obtém soluções melhores que o exato com 3600 s em todas as instâncias em que o exato não prova a otimalidade.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.62\textwidth]{figs/convergencia_artigo.pdf}
+\caption{Desvio da melhor solução viável do SA ao longo do orçamento de tempo (mediana e faixa mínimo--máximo das 10 execuções).}
+\label{fig:conv}
+\end{figure}
+
+\textbf{Validade da comparação.} Os métodos rodaram em máquinas diferentes, e o processador do Apple M2 é mais rápido por núcleo que o Ryzen 3 PRO 4450U. Além disso, o exato teve orçamento maior que o SA em todas as instâncias. As duas diferenças favorecem o método exato, de modo que a vantagem de qualidade observada para o SA é conservadora. Por outro lado, rodar quatro instâncias em paralelo com 8 GB de RAM pode ter prejudicado o exato na X-n1001-k43, o que reforça a recomendação de tratá-la como não resolvida. Por fim, o SA proposto não é competitivo com o estado da arte: a média de 3,9\% de desvio na X-n1001-k43 e de 3,5\% na Leuven1 está bem acima do obtido por métodos como HGS, SISR e FILO \citep{vidal2022,christiaens2020,accorsi2021}, o que é esperado para uma implementação simples em Python.
+
+\section{Conclusões}\label{sec:conc}
+
+O trabalho comparou um modelo compacto de PLIM e um \textit{Simulated Annealing} para o CVRP em 15 instâncias de 12 a 3000 clientes. O modelo de fluxo de commodity única, resolvido pelo Gurobi, prova a otimalidade até 31 clientes; acima disso, termina com gaps de 6\% a 15\% e, com 1000 clientes, sem solução útil. O SA, com orçamento menor, atinge o ótimo em quase todas as execuções das instâncias pequenas e mantém desvio médio de 0,4\% a 3,9\% nas maiores, com diferença estatisticamente significativa em relação ao exato neste conjunto de teste. Os limitantes inferiores do exato certificam a qualidade das soluções do SA, o que mostra que as duas abordagens são complementares.
+
+As principais limitações são o uso de máquinas diferentes para os dois métodos, a dependência do relógio no resfriamento, que impede a reprodução exata de uma execução pela semente, a fraqueza do limitante inferior da formulação compacta e o empate entre as melhores configurações na calibração. Como trabalhos futuros, sugere-se: usar a solução do SA como ponto de partida (\textit{MIP start}) do Gurobi; fortalecer o modelo com cortes de capacidade arredondados; adotar um orçamento em iterações, para tornar as execuções reprodutíveis; ampliar a grade de calibração; e comparar o SA com implementações de referência, como o HGS.
+
+\bibliographystyle{sbpo}
+\bibliography{referencias}
+
+\end{document}

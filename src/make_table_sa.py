@@ -71,7 +71,7 @@ def main() -> None:
             sa_dev_mean=(mean(costs) - bks) / bks * 100,
             sa_tbest=mean(r["time_to_best"] for r in runs),
             sa_t=mean(r["time"] for r in runs),
-            # limite superior provado da distância do SA ao ótimo, usando o LB do exato
+            # limite superior provado do gap de otimalidade do SA, (z - LB)/z, usando o LB do exato
             sa_gap_lb_best=(min(costs) - ex_lb) / min(costs) * 100 if has_lb else None,
             sa_gap_lb_mean=(mean(costs) - ex_lb) / mean(costs) * 100 if has_lb else None,
             runs=len(runs),
