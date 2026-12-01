@@ -1,10 +1,16 @@
-"""Calibração dos parâmetros do SA (fatorial completo), como na seção 4.5 da proposta.
+"""Calibração dos parâmetros do SA (fatorial completo 3 x 2 x 3 x 2 = 36 configurações).
 
 As instâncias de calibração NÃO entram nos resultados finais:
 A-n33-k5, A-n54-k7 e X-n125-k30 (baixar .vrp e .sol do CVRPLIB para data/raw/).
 
 Uso:
-    python src/calibrate_sa.py -j 6 --time-limit 60 --seeds 1-3
+    python src/calibrate_sa.py -j 3 --time-limit 45 --seeds 1-2
+
+Os padrões abaixo (45 s, sementes 1-2) são os usados nos resultados de
+results/calibration/ (216 execuções). Critério: menor desvio médio em relação ao
+BKS; desempate pelo pior desvio. Atenção: as primeiras configurações do ranking
+ficam muito próximas (0,339% x 0,345%) e p0 = 0,02 e tf_ratio = 0,001 estão no
+limite inferior da grade.
 
 Saídas:
     results/calibration/runs.csv         uma linha por (configuração, instância, semente)
@@ -45,8 +51,8 @@ def run(cfg: dict, name: str, seed: int, tl: float) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("-j", "--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 2))
-    ap.add_argument("--time-limit", type=float, default=60)
-    ap.add_argument("--seeds", default="1-3")
+    ap.add_argument("--time-limit", type=float, default=45)
+    ap.add_argument("--seeds", default="1-2")
     a = ap.parse_args()
 
     from cvrp_io import RAW_DIR

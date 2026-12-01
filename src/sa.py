@@ -1,23 +1,41 @@
-"""Simulated Annealing para o CVRP (Etapa 6).
+"""Simulated Annealing para o CVRP (metaheurística do projeto).
 
-Implementação em Python puro, seguindo a seção 4 da proposta (Proposta.md):
+Implementação em Python puro. A descrição abaixo é a da versão USADA nos
+resultados (results/sa/), que difere da proposta da Etapa 4 (ver ETAPA6_SA.md):
 
-* solução inicial: economias de Clarke & Wright (versão paralela);
-* vizinhanças: relocate, swap, 2-opt (intra-rota) e 2-opt* (entre rotas),
-  com o segundo cliente sorteado entre os k vizinhos mais próximos do primeiro
-  (vizinhança granular, Toth & Vigo, 2003);
-* função de avaliação F(s) = distância + lambda * excesso de carga, com lambda
-  adaptativo (a busca pode atravessar soluções inviáveis; a melhor solução
-  guardada é sempre viável);
-* resfriamento geométrico, L = beta * n iterações por temperatura e
-  reaquecimento a partir da melhor solução após R patamares sem melhora.
+* solução inicial: economias de Clarke & Wright (versão paralela; para n > 1000
+  só os pares da lista granular entram nas economias). Com frota fixa (E, A), as
+  rotas excedentes são dissolvidas e reinseridas (fix_fleet);
+* vizinhanças, sorteadas com probabilidade igual: relocate, swap, 2-opt (intra)
+  / 2-opt* (entre rotas) e or-opt (bloco de 2-3 clientes, com inversão opcional);
+  com frota livre, também "abrir rota nova" (prob. 0,02). O segundo cliente é
+  sorteado entre os k = 20 vizinhos mais próximos do primeiro (lista granular,
+  Toth & Vigo, 2003);
+* avaliação F(s) = distância + lambda * excesso de carga; lambda é multiplicado
+  ou dividido por 1,05 a cada max(100, n) iterações, buscando 50% de soluções
+  viáveis. A melhor solução guardada é sempre viável;
+* aceitação de Metropolis: aceita se dF <= 0, senão com prob. exp(-dF/T);
+* T0 = -(piora média de distância em 1000 movimentos aleatórios) / ln(p0);
+* resfriamento geométrico em função do TEMPO: T(tau) = Ts * (Tf/Ts)^tau, em que
+  tau é a fração decorrida do ciclo e Tf = tf_ratio * T0. O tempo restante após
+  a construção é dividido em n_cycles ciclos que somam 98% dele;
+* ao fim de cada ciclo: reparo + polimento (descida estrita com lambda alto,
+  limitada a 5% do ciclo) e reinício a partir da melhor solução viável com
+  T = reheat_factor * T0. Com n_cycles = 1 (configuração calibrada), há um ciclo
+  principal, o polimento e uma fase residual reaquecida até t_max; por isso todo
+  resultado registra cycles = 2;
+* parada: t_max (padrão min(3600, max(60, n)) s), medido a partir do início de
+  solve(); leitura da instância e montagem da lista granular ficam fora.
 
-Todos os movimentos são avaliados de forma incremental: O(1) para os movimentos
-entre rotas e O(tamanho da rota) para os intra-rota, de modo que o custo de uma
-iteração não depende de n.
+Reprodutibilidade: a semente fixa os sorteios, mas o resfriamento depende do
+relógio, então a mesma semente pode dar resultados diferentes em execuções ou
+máquinas distintas (o número de iterações por segundo varia).
 
-Uso isolado:
-    python src/sa.py A-n32-k5 --seed 1 --time-limit 60
+Movimentos avaliados de forma incremental: O(1) entre rotas e O(tamanho da
+rota) intra-rota; o custo de uma iteração não depende de n.
+
+Uso isolado (parâmetros calibrados):
+    python src/sa.py A-n32-k5 --seed 1 --p0 0.02 --tf-ratio 0.001 --cycles 1 --reheat-factor 0.1
 """
 from __future__ import annotations
 

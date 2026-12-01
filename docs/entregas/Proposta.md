@@ -1,3 +1,9 @@
+> **Documento histórico (Etapa 4 + resultados do exato).** A metaheurística foi
+> implementada com mudanças em relação à seção 4; a descrição válida está em
+> [`ETAPA6_SA.md`](../../ETAPA6_SA.md). Sobre o solver e as rodadas do exato, ver
+> [`docs/historico_metodo_exato.md`](../historico_metodo_exato.md). O tempo do exato é
+> tempo de relógio, não de CPU. Caminhos citados abaixo são relativos à raiz do repositório.
+
 # Proposta de Solução e Implementação: CVRP por Método Exato e Simulated Annealing
 
 ## 1. Visão geral

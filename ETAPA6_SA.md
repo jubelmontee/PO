@@ -1,60 +1,83 @@
-# Etapa 6 – Simulated Annealing (implementação em Python)
+# Simulated Annealing: o que foi implementado e por quê
 
-Código: `src/sa.py` (algoritmo), `src/run_sa.py` (experimentos), `src/calibrate_sa.py`
-(calibração), `src/make_table_sa.py` (tabela comparativa, teste de Wilcoxon e figuras).
-Python puro (sem dependências para o SA; `scipy` e `matplotlib` só para tabela/figuras).
+Este documento descreve a metaheurística **exatamente como foi usada** para gerar
+`results/sa/` e lista as diferenças em relação à proposta da Etapa 4
+(`docs/entregas/Proposta.md`). O artigo deve seguir esta descrição.
 
-## Como rodar (no mesmo computador do método exato)
+Código: `src/sa.py` (algoritmo), `src/run_sa.py` (bateria), `src/calibrate_sa.py`
+(calibração), `src/baixar_calibracao.py` (instâncias de calibração) e
+`src/make_table_sa.py` (tabela comparativa, Wilcoxon e figuras).
 
-```bash
-# 1) calibração (baixar antes A-n33-k5, A-n54-k7, X-n125-k30 .vrp/.sol do CVRPLIB para data/raw/)
-.venv/bin/python src/calibrate_sa.py -j 6 --time-limit 60 --seeds 1-3        # ~1 h
+## 1. Algoritmo final
 
-# 2) bateria final: 15 instâncias x 10 sementes, t_max = min(3600, max(60, n)) s
-.venv/bin/python src/run_sa.py -j 6 --params results/calibration/best_params.json   # ~3-4 h
-#    (pode ser interrompido e retomado: execuções prontas são puladas)
+1. **Solução inicial:** Clarke & Wright paralelo. Na frota fixa (conjuntos E e A),
+   as rotas excedentes são dissolvidas e os clientes reinseridos (`fix_fleet`).
+2. **Vizinhanças** (probabilidade igual): relocate, swap, 2-opt/2-opt* e or-opt
+   (bloco de 2–3 clientes, com inversão opcional). Na frota livre, também "abrir
+   rota nova" (prob. 0,02). O segundo cliente vem da lista granular (k = 20).
+3. **Avaliação:** F(s) = distância + λ·excesso de carga. λ começa na distância média
+   aos vizinhos granulares e é multiplicado/dividido por 1,05 a cada max(100, n)
+   iterações, buscando 50% de soluções viáveis. A melhor solução guardada é sempre viável.
+4. **Aceitação de Metropolis:** aceita se ΔF ≤ 0, senão com probabilidade e^(−ΔF/T).
+5. **Temperatura:** T0 = −(piora média de distância em 1000 movimentos)/ln p0;
+   resfriamento geométrico em função do tempo, T(τ) = T_s·(T_f/T_s)^τ, com T_f = tf·T0.
+6. **Estrutura do tempo (configuração calibrada, n_cycles = 1):**
+   - ciclo principal em 98% do tempo restante após a construção;
+   - **polimento**: descida estrita com λ alto, que repara a capacidade (≤ 5% do ciclo);
+   - **fase residual**: reinício a partir da melhor solução com T = 0,1·T0 até t_max.
 
-# 3) tabela exato x SA (Markdown + LaTeX), Wilcoxon e figuras em results/figs/
-.venv/bin/python src/make_table_sa.py
-```
+   Por isso todos os resultados registram `cycles = 2`. A fase final (polimento +
+   residual) melhorou a solução em 0 a 9 das 10 execuções por instância, com ganho
+   médio de 0,02% a 0,84% (maior efeito em X-n200 e X-n1001).
+7. **Parada:** t_max = min(3600, max(60, n)) s, contado a partir do início de `solve()`.
 
-Um `-j` igual ao número de núcleos de desempenho do M2 (4) deixa a comparação de tempo mais justa
-com o exato, que rodou 4 instâncias em paralelo.
+## 2. Proposta (Etapa 4) × implementação
 
-## O que mudou em relação à proposta (Etapa 4) — descrever assim no artigo
-
-| Item | Proposta | Implementado | Motivo (observado nos testes) |
+| Item | Proposta | Implementado | Motivo |
 |---|---|---|---|
-| Resfriamento | geométrico por patamares, α ∈ {0,95; 0,98; 0,99}, L = βn | geométrico **em função do tempo**: T(τ) = T_s·(T_f/T_s)^τ, τ = fração decorrida do ciclo | com α por patamar, T caía de T0 a ~0 em < 1 s e o SA virava descida gulosa; amarrar ao tempo garante que todo o orçamento seja usado no recozimento |
-| Reaquecimento | após R patamares sem melhora, T ← 0,5·T0 | o orçamento é dividido em C ciclos; cada ciclo recomeça da melhor solução com T_s = ρ·T0 | mesmo efeito, controlado pelo tempo |
-| T0 | piora média de F | piora média só da **distância** | a penalidade inflava T0 em instâncias apertadas |
-| Vizinhanças | relocate, swap, 2-opt, 2-opt* | + **or-opt** (bloco de 2–3 clientes, com inversão opcional) e abertura de rota nova (frota livre) | ganho claro em A e X |
-| λ | ×/÷ 1,2 a cada 100 it. | ×/÷ 1,05 a cada max(100, n) it. | o ajuste brusco "esquentava" a busca mesmo com T baixo |
-| Fim de ciclo | — | **reparo + polimento**: descida estrita com λ alto (≤ 5% do ciclo) | nas X grandes (carga média 98,6% da capacidade) o fim do ciclo terminava inviável |
+| Solver do exato | AMPL + HiGHS (Doc da Etapa 4) | AMPL + Gurobi 13.0.3 | licença acadêmica do AMPL liberou o Gurobi; o HiGHS não achava solução viável em várias instâncias (ver `docs/historico_metodo_exato.md`) |
+| Resfriamento | geométrico por patamares, α ∈ {0,95; 0,98; 0,99}, L = βn | geométrico em função do tempo | por patamares, T ia de T0 a ~0 em menos de 1 s e o SA virava descida gulosa |
+| Reaquecimento | após R patamares sem melhora, T ← 0,5·T0 | ciclos de tempo; a calibração escolheu 1 ciclo + fase residual a 0,1·T0 | mesmo papel (sair de ótimos locais), controlado pelo tempo |
+| T0 | piora média de F | piora média só da distância | a penalidade inflava T0 nas instâncias apertadas |
+| Vizinhanças | relocate, swap, 2-opt, 2-opt* | + or-opt e rota nova (frota livre) | ganho claro nos testes em A e X |
+| λ | ×/÷ 1,2 a cada 100 iterações | ×/÷ 1,05 a cada max(100, n) | o ajuste brusco agitava a busca mesmo com T baixo |
+| Fim de ciclo | — | reparo + polimento | nas X grandes (carga média ≈ 98,6% de Q) o ciclo terminava inviável |
+| Parada | t_max ou 10 reaquecimentos sem melhora | só t_max | — |
+| Calibração | p0 ∈ {0,3; 0,5}, α, β, R; 3 execuções | p0 ∈ {0,02; 0,05; 0,2}, tf ∈ {0,01; 0,001}, ciclos ∈ {1, 5, 10}, ρ ∈ {0,1; 0,5}; 2 execuções de 45 s | parâmetros do novo resfriamento |
+| Máquina | a mesma do exato | exato: Apple M2 (8 GB), 4 em paralelo; SA: AMD Ryzen 3 PRO 4450U, 3 em paralelo | o SA rodou no computador da Julia |
 
-Parâmetros padrão do código: p0 = 0,05; T_f = 0,01·T0; C = 5 ciclos; ρ = 0,1; k = 20 vizinhos.
+## 3. Calibração
 
-**Configuração calibrada (usada nos resultados finais, `results/calibration/best_params.json`):** p0 = 0,02; T_f = 0,001·T0; **1 único ciclo** (portanto sem reaquecimento); k = 20.
+36 configurações × 3 instâncias (A-n33-k5, A-n54-k7, X-n125-k30, fora do conjunto de
+teste) × 2 sementes × 45 s = 216 execuções (`results/calibration/`). Escolhida a
+menor média de desvio em relação ao BKS:
 
-## Resultados finais
+`p0 = 0,02; tf = 0,001; n_cycles = 1; reheat_factor = 0,1` (média 0,339%).
 
-10 execuções por instância, t_max = min(3600, max(60, n)) s, AMD Ryzen 3 PRO 4450U (o exato rodou num Apple M2). Tabela completa em `results/tabela_comparacao.md`; PDF em `entregas/Etapa6_Comparacao_Exato_x_SA.pdf`. Teste de Wilcoxon (desvio do exato × desvio médio do SA): W = 1, p = 0,0069.
+Limitações, para declarar no artigo:
+- a segunda colocada é praticamente empatada (0,345%) e o ranking é decidido pela
+  X-n125-k30, porque as duas instâncias A deram 0%;
+- p0 = 0,02 e tf = 0,001 estão no limite inferior da grade;
+- no efeito médio de cada fator, 10 ciclos (0,50%) superam 1 ciclo (0,57%).
 
-## Prévia antiga (20 s por execução, 2 sementes – substituída pelos resultados finais acima)
+## 4. Protocolo e resultados
 
-| Instância | Exato (3600 s): desvio | SA (20 s): desvio médio |
-|---|---:|---:|
-| E-n13 … A-n32 | 0,00% (ótimo) | 0,00% (ótimo) |
-| A-n45-k6 | 4,34% | 1,22% |
-| A-n60-k9 | 1,18% | 0,07% |
-| A-n80-k10 | 2,16% | 0,34% |
-| X-n101-k25 | 1,47% | 0,29% |
-| X-n153-k22 | 5,97% | 2,63% |
-| X-n200-k36 | 4,88% | 1,12% |
-| X-n303-k21 | 9,06% | 2,36% |
-| X-n502-k39 | 6,75% | 1,47% |
-| X-n1001-k43 | 1800,72% | 5,37% |
-| Leuven1 | — | 3,76% |
+15 instâncias × 10 sementes (1 a 10) = 150 execuções, 3 em paralelo, AMD Ryzen 3 PRO
+4450U (Windows). Todas as soluções foram validadas (`check_routes`) e têm custo
+recalculado. Tabela completa em `results/tabela_comparacao.md`; entrega da Etapa 6
+em `entregas/`.
 
-Toda solução final do SA passa por `check_routes` (cada cliente uma vez, capacidade) e o custo é
-recalculado do zero.
+Wilcoxon pareado (desvio do exato × desvio médio do SA; 14 instâncias, 4 empates
+descartados, n = 10): W = 1, p exato bilateral = 0,0039 (unilateral 0,0020).
+
+## 5. Cuidados de interpretação
+
+- **Tempo:** o tempo até a melhor solução do SA (t*) acompanha o resfriamento, que é
+  proporcional a t_max ∝ n; não é uma medida de velocidade. Compare orçamentos
+  (SA ≤ max(60, n) s × exato 3600 s) e a qualidade dentro de cada orçamento.
+- **Hardware:** o M2 é mais rápido por núcleo e o exato teve mais tempo; as duas
+  diferenças favorecem o exato, então a vantagem de qualidade do SA é conservadora.
+- **Reprodutibilidade:** como o resfriamento depende do relógio, a mesma semente não
+  garante o mesmo resultado (teste: A-n45-k6, semente 1, 20 s → 963 e 958).
+- **X-n1001-k43:** o exato terminou sem limitante (LB = 0) e com uma solução de 999
+  rotas; trate como "sem solução útil", não como um resultado comparável.
