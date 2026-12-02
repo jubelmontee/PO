@@ -1,0 +1,426 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,enumitem,xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{array}
+\setlist{nosep,leftmargin=1.3em}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\definecolor{azul}{HTML}{1F4E79}
+\definecolor{verde}{HTML}{2E7D32}
+\definecolor{vermelho}{HTML}{B23A3A}
+\definecolor{cinza}{HTML}{F2F4F7}
+\titleformat{\section}{\Large\bfseries\color{azul}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\color{azul}}{\thesubsection}{0.5em}{}
+\newtcolorbox{ideia}[1][]{colback=cinza,colframe=azul,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,title={#1},fonttitle=\bfseries,coltitle=white}
+\newtcolorbox{certo}{colback=verde!6,colframe=verde,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=3pt,bottom=3pt,title={Deu certo},fonttitle=\bfseries}
+\newtcolorbox{errado}{colback=vermelho!6,colframe=vermelho,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=3pt,bottom=3pt,title={Deu errado},fonttitle=\bfseries}
+\newtcolorbox{pergunta}{colback=yellow!8,colframe=orange!70!black,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=3pt,bottom=3pt,title={Se o professor perguntar},fonttitle=\bfseries}
+\newcommand{\arq}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries\color{azul} Guia do projeto: CVRP por método exato e \textit{Simulated Annealing}}\\[6pt]
+{\large Tudo o que foi feito, na ordem em que aconteceu, e por quê}\\[6pt]
+Julia Souza Belmonte Lopes \quad\textbullet\quad Luiz Felipe de Jesus Silva\\
+Introdução à Pesquisa Operacional --- UNIFESP/ICT, 2026/2\\
+Repositório: \url{https://github.com/jubelmontee/PO}
+\end{center}
+
+\begin{ideia}[Como ler este guia]
+O guia segue a linha do tempo do projeto. Cada seção responde a uma pergunta (\emph{o que queríamos?}, \emph{o que testamos?}, \emph{o que aconteceu?}, \emph{o que decidimos?}) e prepara a seguinte. Os quadros verdes mostram o que deu certo, os vermelhos o que deu errado, e os amarelos o que responder se o professor perguntar. Os nomes de arquivos se referem ao repositório; os autores entre colchetes estão na lista de referências no fim.
+\end{ideia}
+
+\tableofcontents
+
+\section{O ponto de partida: o que o professor pediu}
+
+O projeto final vale 40\% da nota e tem oito etapas. O professor pediu que escolhêssemos um problema de otimização combinatória, que o resolvêssemos de duas formas e que comparássemos as duas:
+\begin{itemize}
+\item um \textbf{modelo matemático} capaz de dar a solução ótima, pelo menos em instâncias pequenas (a Etapa 5 pede explicitamente o \textbf{modelo em AMPL});
+\item uma \textbf{metaheurística} aplicada aos mesmos exemplares do problema;
+\item uma \textbf{tabela comparando qualidade da solução e tempo} dos dois métodos (Etapa 6);
+\item um \textbf{artigo de até 12 páginas no formato do SBPO} e uma \textbf{apresentação de até 15 minutos}, com o tempo dividido igualmente entre os autores e começando pelo papel de cada um.
+\end{itemize}
+
+Essa estrutura explica todo o resto: cada decisão do projeto existe para que a comparação final seja \emph{justa} e \emph{defensável}.
+
+\section{Etapa 1: por que o CVRP}
+
+O \textbf{Problema de Roteamento de Veículos Capacitados} (CVRP) é assim: um depósito, vários clientes com demandas conhecidas e uma frota de veículos iguais com capacidade $Q$. É preciso montar rotas que saiam e voltem ao depósito, visitando cada cliente uma única vez, sem que nenhum veículo leve mais que $Q$. O objetivo é \textbf{minimizar a distância total}.
+
+Ele foi escolhido por três motivos:
+\begin{enumerate}
+\item é um problema real e central em logística (entregas, coleta, distribuição) [Toth e Vigo, 2014];
+\item é \textbf{NP-difícil}: o número de combinações explode com o número de clientes. Isso garante que o método exato \emph{vai} encontrar um limite em algum tamanho, e a comparação fica interessante;
+\item existe uma biblioteca pública, o \textbf{CVRPLIB}, com instâncias padronizadas e as melhores soluções conhecidas. Assim conseguimos medir a qualidade das nossas soluções contra uma régua confiável.
+\end{enumerate}
+
+\section{Etapa 2: o que a literatura nos ensinou}
+
+A revisão bibliográfica (\arq{docs/entregas/Etapa2\_Revisao\_bibliografica.txt}) mostrou dois lados.
+
+\textbf{Métodos exatos.} Os melhores algoritmos exatos são de \emph{branch-cut-and-price} [Pessoa et al., 2020]: muito fortes, mas complexos de implementar e caros em tempo e memória. Para uma disciplina, o caminho realista é uma \emph{formulação compacta}, resolvida diretamente por um solver.
+
+\textbf{\textit{Simulated Annealing}.} O SA [Kirkpatrick et al., 1983] imita o resfriamento de um metal. Parte de uma solução e faz pequenas mudanças (\emph{movimentos}). Uma mudança que melhora é sempre aceita; uma que piora é aceita com probabilidade $e^{-\Delta/T}$, que depende da \textbf{temperatura} $T$. Com $T$ alta, o algoritmo aceita muitas pioras e explora; com $T$ baixa, quase só aceita melhoras e refina. Arce-Ortega et al. (2025) mostraram que a temperatura inicial, o resfriamento, o reaquecimento e a vizinhança decidem a qualidade, e Ilhan (2021) mostrou variantes híbridas.
+
+\begin{ideia}[O que levamos da revisão]
+A hipótese do trabalho: \emph{o exato prova o ótimo nas instâncias pequenas e perde rapidamente a capacidade de fechar o gap conforme o número de clientes cresce; o SA mantém soluções boas em todas as faixas}. Todo o resto do projeto testa essa hipótese.
+\end{ideia}
+
+\section{Etapa 3: por que escolhemos essas instâncias}
+
+Uma \textbf{instância} é um caso concreto do problema: coordenadas, demandas e capacidade. O nome diz o tamanho: em \texttt{X-n101-k25}, \texttt{n101} são 101 nós (100 clientes + o depósito) e \texttt{k25} é o número mínimo de veículos.
+
+\subsection{O critério: cobrir todas as faixas de tamanho}
+
+Para ver \emph{onde} o exato deixa de funcionar, precisávamos de instâncias do muito pequeno ao muito grande, e de preferência com ótimo conhecido nas pequenas (para medir o erro exatamente).
+
+\begin{center}\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}}
+\toprule
+Faixa & Instâncias & Origem & Por que entram \\
+\midrule
+Pequena (12--29) & E-n13, E-n22, E-n23, E-n30 & Christofides \& Eilon (1969) & clássicas, ótimo provado; o exato deve resolver \\
+Média (31--79) & A-n32, A-n45, A-n60, A-n80 & Augerat et al.\ (1995) & ótimo provado; zona em que o exato começa a sofrer \\
+Grande (100--199) & X-n101, X-n153, X-n200 & Uchoa et al. (2017) & conjunto moderno e variado, ótimo provado \\
+Muito grande (302--1000) & X-n303, X-n502, X-n1001 & Uchoa et al. (2017) & pedido do professor: faixas acima de 200 \\
+Massiva (3000) & Leuven1 & Arnold et al. (2019) & teste de escala só para o SA \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Atendendo ao pedido do professor, acrescentamos as faixas acima de 200 clientes. Na Leuven1 o modelo exato teria cerca de 9 milhões de variáveis binárias, impossível em 8 GB de RAM, por isso ela é resolvida só pelo SA.
+
+\subsection{Três cuidados com os dados}
+
+\begin{enumerate}
+\item \textbf{Conferência do leitor.} Escrevemos um leitor das instâncias (\arq{src/cvrp\_io.py}) e recalculamos o custo de cada solução publicada a partir das rotas. Bateu exatamente nas 15 instâncias, o que prova que distâncias e dados estão sendo lidos corretamente. A distância é euclidiana arredondada (padrão TSPLIB), exceto na E-n13-k4, que traz a matriz pronta.
+\item \textbf{Frota fixa ou livre.} Nos conjuntos E e A a frota é \emph{fixa} (exatamente $K$ veículos); no X e na Leuven1 é \emph{livre}, com mínimo $\lceil \sum q_i / Q\rceil$ [Uchoa et al., 2017]. Isso importa: na E-n30-k3 com frota livre existe uma solução de custo 503 com 4 rotas, \emph{menor} que o ótimo publicado (534), que usa 3. Se não respeitássemos a frota fixa, compararíamos problemas diferentes. Confirmamos esse valor com o próprio SA.
+\item \textbf{Instâncias de calibração separadas.} Para ajustar os parâmetros do SA usamos A-n33-k5, A-n54-k7 e X-n125-k30, que \emph{não} estão no conjunto de teste. Ajustar parâmetros nas mesmas instâncias em que se mede o resultado seria ``decorar a prova''.
+\end{enumerate}
+
+\begin{pergunta}
+\textit{Por que não usaram só instâncias pequenas?} Porque o objetivo é mostrar onde o exato deixa de ser viável e como o SA se comporta em escala; com só pequenas, os dois métodos empatariam.
+\end{pergunta}
+
+\section{O método exato, teste por teste}
+
+\subsection{O modelo}
+
+Variáveis: $x_{ij}=1$ se algum veículo vai direto de $i$ para $j$; $f_{ij}$ é a carga dentro do veículo nesse trecho. O modelo (\arq{ampl/cvrp.mod}) minimiza $\sum c_{ij}x_{ij}$ sujeito a:
+\begin{itemize}
+\item cada cliente tem exatamente um sucessor e um predecessor;
+\item o número de saídas do depósito é igual ao de retornos e respeita a frota;
+\item \textbf{conservação de fluxo}: a carga que entra em um cliente menos a que sai é igual à demanda dele;
+\item \textbf{acoplamento}: só há carga em arcos usados, e ela nunca passa de $Q$.
+\end{itemize}
+
+\begin{ideia}[A ideia-chave: por que não existem subciclos]
+Um \emph{subciclo} é uma rota fechada que não passa pelo depósito. Como a carga \emph{diminui} a cada cliente visitado (cada um ``retira'' sua demanda), uma volta fechada exigiria que a carga diminuísse e depois voltasse ao valor inicial, o que é impossível. A mesma restrição garante a capacidade. Essa é a formulação de \textbf{fluxo de commodity única} [Gavish e Graves, 1978].
+\end{ideia}
+
+\subsection{Teste 1: qual formulação usar? (MTZ $\times$ fluxo)}
+
+A alternativa clássica é a \textbf{MTZ} [Miller et al., 1960], com o fortalecimento de Kara et al. (2004) (\arq{ampl/cvrp\_mtz.mod}). Rodamos as duas no conjunto E, com o solver gratuito HiGHS e 120 s (\arq{results/formulation\_comparison.txt}).
+
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Instância & Ótimo & LP MTZ & LP fluxo & Tempo MTZ & Tempo fluxo \\
+\midrule
+E-n13-k4 & 247 & 226,0 & 238,3 & 0,6 s & 0,6 s \\
+E-n22-k4 & 375 & 308,5 & 330,6 & $>$120 s & \textbf{5,0 s} \\
+E-n23-k3 & 569 & 515,0 & 489,8 & 19,9 s & \textbf{1,0 s} \\
+E-n30-k3 & 534 & 347,0 & 433,6 & $>$120 s & $>$120 s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{certo}
+A formulação de fluxo teve o \emph{limitante linear} (LP) mais próximo do ótimo em 3 de 4 instâncias e resolveu bem mais rápido, ao custo de cerca de 2$\times$ mais variáveis. Escolhemos o fluxo.
+\end{certo}
+
+\subsection{Teste 2: a licença do AMPL (o primeiro obstáculo)}
+
+\begin{errado}
+A licença de demonstração do AMPL limita o modelo a \textbf{2000 variáveis}, o que só comporta o conjunto E. Para não parar o projeto, montamos o mesmo modelo direto na biblioteca do HiGHS em Python (\arq{src/run\_exact.py}, opção \texttt{highspy}).
+\end{errado}
+
+\subsection{Teste 3: rodada preliminar, HiGHS com 60 s (entregue na Etapa 5)}
+
+Para cumprir a Etapa 5 a tempo, rodamos o modelo com o HiGHS e só 60 s por instância.
+
+\begin{errado}
+O ótimo foi provado só até 22 clientes; cinco instâncias ficaram \textbf{sem nenhuma solução viável} (A-n45, A-n60, A-n80, X-n153, X-n502) e a X-n1001 nem coube na memória. A própria entrega avisava que os resultados finais viriam depois. Uma rodada de 3600 s com o HiGHS nas X maiores (\arq{results/highs\_partial/}) também não achou solução viável na X-n502 e na X-n1001.
+\end{errado}
+
+\subsection{Teste 4: rodada final, AMPL + Gurobi com 3600 s}
+
+Com a licença \textbf{AMPL for Academics}, gratuita para estudantes, passamos a usar o \textbf{Gurobi}, um solver comercial muito mais forte. Configuração: 1 \emph{thread} por instância, 3600 s, 4 instâncias em paralelo, num Apple M2 com 8 GB (\arq{results/exact/}).
+
+\begin{ideia}[AMPL e Gurobi: quem faz o quê]
+O \textbf{AMPL} é a linguagem em que o modelo é \emph{escrito} (a ``receita''). O \textbf{Gurobi} é o programa que \emph{resolve} o modelo (o ``cozinheiro''), usando \emph{branch-and-cut}: o branch-and-bound visto em aula, acrescido de cortes. Ele devolve a melhor solução (UB), o melhor limitante inferior (LB) e o \textbf{gap} $=(\text{UB}-\text{LB})/\text{UB}$. Gap zero significa ótimo provado.
+\end{ideia}
+
+\begin{certo}
+\begin{itemize}
+\item \textbf{Ótimo provado} em 5 instâncias: E-n13, E-n22, E-n23 (menos de 5 s), E-n30 (1.090 s) e A-n32 (770 s).
+\item \textbf{Solução viável sem prova} nas outras 8 de A e X: o tempo acabou com gap de 6\% a 15\% e soluções de 1,2\% a 9,1\% acima do ótimo/BKS.
+\item \textbf{Sem solução útil} na X-n1001: com 2 milhões de variáveis, o Gurobi só achou uma solução trivial de 999 rotas (quase um caminhão por cliente) e nenhum limitante.
+\end{itemize}
+Todas as soluções foram conferidas por um verificador independente (\texttt{check\_routes}): cada cliente aparece uma vez, a capacidade é respeitada e o custo, recalculado, bate com o do solver.
+\end{certo}
+
+\begin{pergunta}
+\textit{Por que os números da Etapa 5 são diferentes dos da Etapa 6?} ``A Etapa 5 foi uma rodada preliminar com o HiGHS e 60 s, porque ainda não tínhamos a licença. A rodada final usou o Gurobi com 3600 s, e todas as conclusões usam essa rodada.'' (Histórico completo em \arq{docs/historico\_metodo\_exato.md}.)
+\end{pergunta}
+
+\section{O \textit{Simulated Annealing}, teste por teste}
+
+Esta é a parte com mais tentativa e erro. Todos os testes desta seção usaram 30 s (ou 60--120 s nas grandes), para decidir rápido o que funcionava.
+
+\subsection{Os ingredientes que ficaram desde o começo}
+
+\begin{itemize}
+\item \textbf{Solução inicial} de Clarke \& Wright [Clarke e Wright, 1964]: começa com uma rota por cliente e vai juntando as rotas que geram maior ``economia'' de distância, respeitando a capacidade.
+\item \textbf{Movimentos}: \emph{relocate} (move um cliente), \emph{swap} (troca dois clientes), 2-opt (inverte um trecho de uma rota) e 2-opt* (troca o final de duas rotas).
+\item \textbf{Lista granular} [Toth e Vigo, 2003]: o segundo cliente de cada movimento é sorteado entre os 20 mais próximos do primeiro. Não adianta tentar trocar clientes que estão em lados opostos do mapa.
+\item \textbf{Penalidade}: o SA pode passar por soluções que estouram a capacidade, pagando uma multa $\lambda$ por unidade de excesso. A melhor solução \emph{guardada} é sempre viável.
+\item \textbf{Avaliação incremental}: o custo de um movimento é calculado olhando só as arestas que mudam, sem recalcular a solução inteira. É isso que permite cerca de 200 a 500 mil iterações por segundo em Python.
+\end{itemize}
+
+\subsection{Teste 1: o SA exatamente como estava na proposta}
+
+Resfriamento por patamares ($T\leftarrow \alpha T$ a cada $L=\beta n$ iterações) e reaquecimento após $R$ patamares sem melhora.
+
+\begin{errado}
+O SA parava em menos de 1 segundo, com resultados ruins: \textbf{E-n30-k3 84,6\%} acima do ótimo e \textbf{A-n45-k6 60,4\%}. \emph{Causa:} o reaquecimento disparava antes de a temperatura cair de verdade; o algoritmo ficava ``quente'' o tempo todo, andando ao acaso.
+\end{errado}
+
+\subsection{Teste 2: só reaquecer com o sistema ``congelado''}
+
+Passamos a exigir uma taxa de aceitação baixa (menos de 2\%) antes de reaquecer.
+
+\begin{errado}
+Melhorou (E-n13 no ótimo, A-n45 com 5,4\%, X-n101 com 2,2\%), mas o algoritmo ainda parava em cerca de 5 s, pela regra ``10 reaquecimentos sem melhora'', e a qualidade continuava medíocre.
+\end{errado}
+
+\subsection{Teste 3: usar o tempo todo e acrescentar o or-opt}
+
+Desligamos a parada antecipada, testamos combinações de $\alpha$, $\beta$ e do fator de reaquecimento, e incluímos o \textbf{or-opt}, que move um bloco de 2 ou 3 clientes de uma vez.
+
+\begin{errado}
+Os resultados ficaram entre 0,5\% e 4\%, mas \emph{instáveis}: cada mudança melhorava uma instância e piorava outra. Faltava entender o problema de fundo.
+\end{errado}
+
+\subsection{Teste 4: o diagnóstico que mudou tudo}
+
+Medimos a temperatura ao longo da execução na A-n80-k10:
+
+\begin{ideia}[A descoberta]
+A temperatura caía de $T_0\approx 529$ para $\approx 2$ em \textbf{0,3 segundo}. O SA não estava ``recozendo'', estava ``temperando'': esfriava tão rápido que virava uma busca gulosa e travava no primeiro ótimo local. Num algoritmo em Python que faz centenas de milhares de iterações por segundo, um resfriamento contado em iterações termina cedo demais.
+\end{ideia}
+
+\textbf{Solução:} amarrar o resfriamento ao \textbf{tempo}. A temperatura passa a cair de forma geométrica ao longo do tempo disponível: $T(\tau)=T_s\,(T_f/T_s)^{\tau}$, em que $\tau$ é a fração do tempo já decorrida. Assim, todo o orçamento é usado no recozimento, em qualquer máquina.
+
+\begin{certo}
+Com 30 s: A-n45 \textbf{0,6\%}, A-n80 \textbf{1,6\%}, X-n101 \textbf{1,4\%}. Foi o primeiro salto de qualidade real.
+\end{certo}
+
+\subsection{Teste 5: as instâncias grandes não melhoravam}
+
+\begin{errado}
+Na X-n1001-k43, com 120 s, o SA \textbf{não melhorava em nada} a solução inicial de Clarke-Wright (6,7\% acima da BKS), nem rodando só melhorias (busca gulosa); com 500 s chegava a apenas 5,3\%.
+\end{errado}
+
+Investigamos e descobrimos que os caminhões da solução inicial estavam, em média, \textbf{98,6\% cheios} (129,2 de 131 unidades). Quase todo movimento que encurtava a distância estourava a capacidade; com só movimentos viáveis, a busca saía de 77.183 para 76.582 e parava. O SA precisava atravessar soluções inviáveis e \emph{voltar}, mas a multa $\lambda$ oscilava demais (era multiplicada ou dividida por 1,2 a cada 100 iterações, um piscar de olhos com 1000 clientes) e ``agitava'' a busca mesmo com temperatura baixa.
+
+Ajustes, testados um a um:
+\begin{enumerate}
+\item multa ajustada a cada $\max(100,n)$ iterações e com fator 1,05 (mais suave);
+\item temperatura inicial calculada só pela variação de \emph{distância}, sem a multa, que a inflava;
+\item temperatura inicial mais baixa ($p_0=0{,}05$) e final relativamente mais alta;
+\item \textbf{polimento} ao fim de cada ciclo: uma descida que só aceita melhoras, com multa alta, que devolve a solução à região viável e refina o resultado.
+\end{enumerate}
+
+\begin{certo}
+X-n1001: de 6,7\% para \textbf{4,5\%} em 60 s. E, de quebra, as médias melhoraram muito: A-n45 \textbf{no ótimo}, A-n80 \textbf{0,28\%}, X-n101 \textbf{0,26\%}, E-n30 no ótimo, com 30 s.
+\end{certo}
+
+\subsection{Teste 6: a Leuven1 (3000 clientes)}
+
+\begin{errado}
+O polimento sozinho consumia 40 de 50 segundos na Leuven1. Limitamos o polimento a 5\% do ciclo.
+\end{errado}
+
+\subsection{Teste 7: prévia com todas as instâncias}
+
+Com 20 s por execução e 2 sementes, o SA já superava o exato (que teve 3600 s) em \textbf{todas} as instâncias em que o exato não provou o ótimo. A hipótese parecia se confirmar, mas ainda faltava fazer do jeito certo: calibrar e repetir.
+
+\section{Calibração: escolher os parâmetros sem ``roubar''}
+
+\begin{errado}
+O download das instâncias de calibração falhou duas vezes: o site do CVRPLIB mudou os endereços e devolvia uma página HTML no lugar dos arquivos. Corrigimos o script com os links novos (\arq{src/baixar\_calibracao.py}) e conferimos os três arquivos: os custos batem com os ótimos publicados (661, 1167 e 55.539).
+\end{errado}
+
+O \textbf{fatorial completo} (\arq{src/calibrate\_sa.py}) testou todas as combinações de quatro parâmetros: $p_0\in\{0{,}02;0{,}05;0{,}2\}$ (o quanto se aceita piorar no início), $T_f/T_0\in\{10^{-2};10^{-3}\}$ (temperatura final), número de ciclos $\in\{1,5,10\}$ e fator de reaquecimento $\in\{0{,}1;0{,}5\}$. São 36 configurações $\times$ 3 instâncias $\times$ 2 sementes $\times$ 45 s, ou seja, \textbf{216 execuções}.
+
+\begin{certo}
+Venceu $p_0=0{,}02$, $T_f=10^{-3}T_0$, \textbf{1 ciclo} e reaquecimento a $0{,}1\,T_0$, com desvio médio de 0,34\% (\arq{results/calibration/}).
+\end{certo}
+
+\begin{pergunta}
+\textit{A escolha foi robusta?} ``Honestamente, a segunda configuração ficou praticamente empatada (0,35\%), e dois parâmetros ficaram no limite da grade testada. Declaramos isso no artigo como limitação.''\\
+\textit{``1 ciclo'' quer dizer sem reaquecimento?} Não exatamente: há um ciclo principal (98\% do tempo), o polimento e uma fase final curta reaquecida a $0{,}1\,T_0$. Todos os resultados registram 2 ciclos por causa disso.
+\end{pergunta}
+
+\section{A bateria final}
+
+Com os parâmetros calibrados, rodamos o SA (\arq{src/run\_sa.py}) em \textbf{15 instâncias $\times$ 10 sementes = 150 execuções}, no PC da Julia (AMD Ryzen 3 PRO 4450U), 3 de cada vez, em cerca de 5 horas. Cada execução recebe $t_{\max}=\min(3600,\max(60,n))$ segundos: 60 s nas pequenas, 1000 s na X-n1001, 3000 s na Leuven1. Por que 10 vezes? Porque o SA é aleatório: com várias sementes reportamos o melhor, a média e o desvio-padrão.
+
+\begin{certo}
+As 150 soluções foram validadas (cada cliente uma vez, capacidade respeitada, custo recalculado). A tabela comparativa sai de \arq{src/make\_table\_sa.py} (\arq{results/tabela\_comparacao.md}).
+\end{certo}
+
+\clearpage
+\section{Os resultados e como interpretá-los}
+
+\subsection{O panorama}
+
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+Faixa & Exato (Gurobi, 3600 s) & SA (10 execuções, $\le\max(60,n)$ s) \\
+\midrule
+12--31 clientes & ótimo provado (0,3 a 1.090 s) & ótimo em 49 de 50 execuções \\
+44--79 clientes & 1,2\% a 4,3\% acima do ótimo & média 0,4\% a 1,1\% \\
+100--502 clientes & 1,5\% a 9,1\% acima da BKS & média 0,4\% a 1,9\% \\
+X-n1001 & sem solução útil & média 3,9\% \\
+Leuven1 (3000) & não resolvida & média 3,5\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\includegraphics[width=0.7\textwidth]{figs/desvio_por_n.pdf}\\
+{\small Desvio em relação ao ótimo/BKS conforme o número de clientes. A linha vermelha (exato) sobe e some; a azul (SA) fica baixa.}
+\end{center}
+
+\subsection{As quatro análises que dão força ao trabalho}
+
+\textbf{1. A figura das rotas.} Na X-n303-k21, a solução do exato depois de 1 hora tem 22 rotas longas que se cruzam; a do SA tem 21 rotas compactas e é 7\% mais barata.
+
+\begin{center}
+\includegraphics[width=0.82\textwidth]{figs/rotas_artigo.pdf}
+\end{center}
+
+\textbf{2. A garantia pelo limitante.} O SA não prova nada, mas o \textbf{LB} do exato vale para qualquer solução do mesmo problema. Se $\text{LB}\le$ ótimo, então o gap de otimalidade do SA é no máximo $(z_{SA}-\text{LB})/z_{SA}$. Nas 8 instâncias em que o exato parou no tempo, isso certifica que o SA está a no máximo 3,5\% a 9,2\% de gap, sempre abaixo do gap do próprio exato. Os dois métodos se completam: o SA acha as boas soluções e o exato prova o quanto elas são boas.
+
+\textbf{3. O teste estatístico.} O teste de Wilcoxon [Wilcoxon, 1945] compara, instância por instância, o desvio do exato com o desvio médio do SA. As 4 instâncias em que os dois chegaram ao ótimo empatam e saem; sobram 10 pares, e o exato só ganha na E-n30 (por 0,06 ponto). Resultado: $W=1$, $p=0{,}0039$. Se não houvesse diferença real entre os métodos, um resultado tão extremo teria só 0,4\% de chance de acontecer.
+
+\textbf{4. O tempo, interpretado com cuidado.} O tempo até a melhor solução do SA \emph{não} mede velocidade, porque o resfriamento foi feito para ocupar todo o orçamento. A figura abaixo mostra que, nos primeiros 15\% a 20\% do tempo, a temperatura ainda é alta e nada melhora; o grosso do ganho vem entre 15\% e 40\%. A conclusão correta é: \emph{com um orçamento menor que o do exato, o SA chega a soluções melhores}.
+
+\begin{center}
+\includegraphics[width=0.66\textwidth]{figs/convergencia_artigo.pdf}
+\end{center}
+
+\section{A auditoria final: o que revisamos e corrigimos}
+
+Antes do artigo, revisamos o projeto inteiro com os olhos de um avaliador. Não achamos erro de cálculo nem solução inválida, mas encontramos pontos de \emph{comunicação} que corrigimos:
+
+\begin{itemize}
+\item \textbf{Descrição do SA}: a Etapa 6 dizia ``1 ciclo, sem reaquecimento'', mas existe a fase final reaquecida. O artigo e o \arq{ETAPA6\_SA.md} descrevem o comportamento real.
+\item \textbf{Garantia pelo LB}: ela limita o \emph{gap}, não o desvio em relação ao ótimo (a conta divide pelo custo do SA). Corrigido no artigo.
+\item \textbf{Wilcoxon}: o $p=0{,}0069$ era uma aproximação; o valor exato é $0{,}0039$.
+\item \textbf{Tempo}: a frase ``o tempo do SA cresce linearmente com $n$'' era um efeito do desenho e foi retirada.
+\item \textbf{Reprodutibilidade}: como o resfriamento depende do relógio, a mesma semente pode dar resultados um pouco diferentes (testamos: 963 e 958 na A-n45). Declarado como limitação.
+\item \textbf{Máquinas diferentes}: o M2 é mais rápido e o exato teve mais tempo. As duas diferenças favorecem o exato, então a vantagem do SA é \emph{conservadora}.
+\item \textbf{Repositório}: README, \arq{requirements.txt}, scripts para Windows e macOS/Linux e documentação de todo o histórico.
+\end{itemize}
+
+\section{As conclusões em uma página}
+
+\begin{enumerate}
+\item \textbf{A hipótese se confirmou.} O exato é imbatível quando dá para provar o ótimo (até cerca de 30 clientes). Acima disso, perde a capacidade de fechar o gap e, com 1000 clientes, nem acha uma solução útil.
+\item \textbf{O SA é a ferramenta certa em escala}: ótimo em quase todas as execuções pequenas e de 0,4\% a 3,9\% de desvio médio nas grandes, com menos tempo, e diferença estatisticamente significativa.
+\item \textbf{Os métodos se complementam}: o limitante do exato certifica as soluções do SA.
+\item \textbf{Limitações honestas}: máquinas diferentes, reprodutibilidade pela semente, limitante fraco da formulação compacta, calibração quase empatada, e o SA ainda está longe do estado da arte (HGS [Vidal, 2022], SISR [Christiaens e Vanden Berghe, 2020], FILO [Accorsi e Vigo, 2021]) nas instâncias gigantes.
+\item \textbf{Próximos passos}: usar a solução do SA como ponto de partida do Gurobi (\emph{MIP start}), fortalecer o modelo com cortes de capacidade, medir o orçamento em iterações e comparar com o HGS.
+\end{enumerate}
+
+\section{Perguntas prováveis e respostas curtas}
+
+\begin{center}\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.56\textwidth}}
+\toprule
+Pergunta & Resposta \\
+\midrule
+Por que o exato em AMPL e o SA em Python? & O AMPL é para descrever modelos e foi pedido na Etapa 5; o SA é um algoritmo, que se escreve numa linguagem de programação. O Python executa e valida os dois. \\
+Por que fluxo de commodity única e não MTZ? & Testamos as duas: o fluxo teve limitante mais forte e resolveu mais rápido. \\
+Como o modelo evita subciclos? & A carga diminui a cada cliente, então uma volta fechada sem o depósito é impossível. \\
+Por que o SA pode ficar inviável? & Para conseguir trocar clientes entre caminhões quase cheios; a melhor solução guardada é sempre viável. \\
+O que é a lista granular? & Só tentar movimentos entre clientes próximos (os 20 mais perto), o que deixa cada iteração rápida. \\
+Por que resfriamento por tempo? & Por iterações, a temperatura ia a zero em 0,3 s e o SA virava uma busca gulosa. \\
+O SA é mais rápido que o exato? & Ele encontra soluções melhores com orçamento menor; mas não prova otimalidade, e o tempo até a melhor solução segue o resfriamento. \\
+A comparação é justa com máquinas diferentes? & Na qualidade, sim, e a favor do exato (máquina mais rápida e mais tempo). No tempo, é indicativa. \\
+Por que 10 execuções? & O SA é aleatório; precisamos de média, variação e do teste estatístico. \\
+O que fariam diferente? & MIP start com a solução do SA, cortes de capacidade e orçamento em iterações. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Mapa dos arquivos}
+
+\begin{center}\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.52\textwidth}}
+\toprule
+Arquivo & O que é \\
+\midrule
+\arq{ampl/cvrp.mod}, \arq{cvrp\_mtz.mod} & modelos exatos (fluxo e MTZ) \\
+\arq{src/cvrp\_io.py}, \arq{instances.py} & leitura das instâncias e verificador das rotas \\
+\arq{src/run\_exact.py}, \arq{make\_table.py} & roda o exato e gera a tabela \\
+\arq{src/sa.py} & o \textit{Simulated Annealing} \\
+\arq{src/calibrate\_sa.py}, \arq{run\_sa.py} & calibração e bateria final \\
+\arq{src/make\_table\_sa.py}, \arq{make\_figs\_artigo.py} & tabela comparativa, Wilcoxon e figuras \\
+\arq{results/exact/}, \arq{results/sa/} & resultados brutos (um arquivo por execução, com as rotas) \\
+\arq{ETAPA6\_SA.md} & o SA como implementado e as diferenças em relação à proposta \\
+\arq{docs/historico\_metodo\_exato.md} & as três rodadas do exato \\
+\arq{artigo/artigo.pdf} & o artigo final \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{Referências}
+\begin{small}
+\begin{itemize}[leftmargin=1em,itemsep=2pt]
+\item Accorsi, L.; Vigo, D. (2021). A fast and scalable heuristic for the solution of large-scale capacitated vehicle routing problems. \textit{Transportation Science}, 55(4), 832--856.
+\item Arce-Ortega, D. V. et al. (2025). A simulated annealing approach for the homogeneous capacitated vehicle routing problem. \textit{Mathematics}, 13(19), 3209.
+\item Arnold, F.; Gendreau, M.; Sörensen, K. (2019). Efficiently solving very large-scale routing problems. \textit{Computers \& Operations Research}, 107, 32--42.
+\item Augerat, P. et al. (1995). Computational results with a branch and cut code for the capacitated vehicle routing problem. Relatório de pesquisa 949-M, Université Joseph Fourier, Grenoble.
+\item Christiaens, J.; Vanden Berghe, G. (2020). Slack induction by string removals for vehicle routing problems. \textit{Transportation Science}, 54(2), 417--433.
+\item Christofides, N.; Eilon, S. (1969). An algorithm for the vehicle-dispatching problem. \textit{Operational Research Quarterly}, 20(3), 309--318.
+\item Clarke, G.; Wright, J. W. (1964). Scheduling of vehicles from a central depot to a number of delivery points. \textit{Operations Research}, 12(4), 568--581.
+\item Gavish, B.; Graves, S. C. (1978). The travelling salesman problem and related problems. Working Paper OR-078-78, MIT.
+\item Ilhan, I. (2021). An improved simulated annealing algorithm with crossover operator for capacitated vehicle routing problem. \textit{Swarm and Evolutionary Computation}, 64, 100911.
+\item Kara, I.; Laporte, G.; Bektas, T. (2004). A note on the lifted Miller--Tucker--Zemlin subtour elimination constraints for the CVRP. \textit{European Journal of Operational Research}, 158(3), 793--795.
+\item Kirkpatrick, S.; Gelatt, C. D.; Vecchi, M. P. (1983). Optimization by simulated annealing. \textit{Science}, 220(4598), 671--680.
+\item Miller, C. E.; Tucker, A. W.; Zemlin, R. A. (1960). Integer programming formulation of traveling salesman problems. \textit{Journal of the ACM}, 7(4), 326--329.
+\item Pessoa, A. et al. (2020). A generic exact solver for vehicle routing and related problems. \textit{Mathematical Programming}, 183, 483--523.
+\item Toth, P.; Vigo, D. (2003). The granular tabu search and its application to the vehicle-routing problem. \textit{INFORMS Journal on Computing}, 15(4), 333--346.
+\item Toth, P.; Vigo, D. (2014). \textit{Vehicle Routing: Problems, Methods, and Applications}. 2. ed. SIAM.
+\item Uchoa, E. et al. (2017). New benchmark instances for the capacitated vehicle routing problem. \textit{European Journal of Operational Research}, 257(3), 845--858.
+\item Vidal, T. (2022). Hybrid genetic search for the CVRP: open-source implementation and SWAP* neighborhood. \textit{Computers \& Operations Research}, 140, 105643.
+\item Wilcoxon, F. (1945). Individual comparisons by ranking methods. \textit{Biometrics Bulletin}, 1(6), 80--83.
+\end{itemize}
+\end{small}
+
+\end{document}

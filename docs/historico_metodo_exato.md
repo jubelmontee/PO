@@ -11,7 +11,7 @@ ficam registradas porque aparecem em entregas parciais.
 | 3. **Final** | 17/11/2026 | **AMPL + Gurobi 13.0.3** (licença AMPL for Academics) | **3600 s**, 1 thread, 4 instâncias em paralelo, Apple M2 8 GB | `results/exact/`, `results/exact_results.csv` | todas as tabelas e conclusões |
 
 Por que os números da Etapa 5 diferem dos da Etapa 6: na rodada 2 (60 s, HiGHS),
-seis instâncias ficaram sem solução viável e a X-n1001-k43 não coube na memória. Na
+cinco instâncias ficaram sem solução viável e a X-n1001-k43 não coube na memória. Na
 rodada final, com 3600 s e o Gurobi, todas as 14 instâncias têm solução viável, e 5
 têm ótimo provado. A nota da própria Etapa 5 já avisava que os resultados finais
 viriam no relatório final.
