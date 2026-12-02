@@ -220,13 +220,20 @@ Leuven1 & 3000 & 192.848$^*$ & -- & -- & -- & -- & -- & 199.100 & 199.567,9 & 28
 
 \textbf{Instâncias médias (44 a 79 clientes).} O exato esgota o limite de 3600 s com gap de 6,2\% a 8,4\% e solução de 1,2\% a 4,3\% acima do ótimo. A melhor execução do SA atinge o ótimo na A-n45-k6 (3 de 10 execuções) e na A-n60-k9 (1 de 10) e fica a 0,17\% dele na A-n80-k10; a média fica entre 0,44\% e 1,11\%.
 
-\textbf{Instâncias grandes e muito grandes (100 a 1000 clientes).} O exato termina de 1,5\% a 9,1\% acima da BKS nas cinco instâncias de 100 a 501 clientes. Na X-n1001-k43, com cerca de 2 milhões de variáveis, o Gurobi obteve em uma hora apenas uma solução com 999 rotas, quase um veículo por cliente, e nenhum limitante inferior útil; essa instância deve ser considerada não resolvida pelo método exato, e não um resultado comparável. A média do SA fica entre 0,43\% e 3,92\% acima da BKS, abaixo do desvio do exato em todas as seis instâncias, com desvio-padrão de no máximo 0,7\% do custo médio. Na Leuven1, o SA chega a 3,48\% da BKS em média. A Figura~\ref{fig:desvio} resume o comportamento por tamanho.
+\textbf{Instâncias grandes e muito grandes (100 a 1000 clientes).} O exato termina de 1,5\% a 9,1\% acima da BKS nas cinco instâncias de 100 a 501 clientes. Na X-n1001-k43, com cerca de 2 milhões de variáveis, o Gurobi obteve em uma hora apenas uma solução com 999 rotas, quase um veículo por cliente, e nenhum limitante inferior útil; essa instância deve ser considerada não resolvida pelo método exato, e não um resultado comparável. A média do SA fica entre 0,43\% e 3,92\% acima da BKS, abaixo do desvio do exato em todas as seis instâncias, com desvio-padrão de no máximo 0,7\% do custo médio. Na Leuven1, o SA chega a 3,48\% da BKS em média. A Figura~\ref{fig:desvio} resume o comportamento por tamanho. A Figura~\ref{fig:rotas} compara as soluções na X-n303-k21: a do exato, obtida em 3600 s, usa 22 rotas, uma a mais que o mínimo, e tem rotas longas que se cruzam; a melhor do SA usa 21 rotas, mais compactas, e custa 7,0\% menos.
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.66\textwidth]{figs/desvio_por_n.pdf}
 \caption{Desvio em relação ao ótimo/BKS em função de $n$ (escala logarítmica). O ponto do exato na X-n1001-k43 (1.800\%) foi omitido.}
 \label{fig:desvio}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\textwidth]{figs/rotas_artigo.pdf}
+\caption{Rotas na X-n303-k21: solução do método exato ao fim de 3600 s (esquerda) e melhor solução do SA (direita). O quadrado preto é o depósito.}
+\label{fig:rotas}
 \end{figure}
 
 \textbf{Certificação pelo limitante inferior.} O LB do método exato é um limitante válido para o mesmo problema, com a mesma definição de frota, independentemente da máquina em que foi obtido. Nas oito instâncias em que o exato parou no limite de tempo com LB útil, ele certifica que o gap de otimalidade da solução média do SA, $(\bar z_{SA}-z^{\text{ót}})/\bar z_{SA}$, é de no máximo 3,5\% a 9,2\% (coluna Gap$_{\text{LB}}$), pois $z^{\text{ót}}\ge\text{LB}$; esse limite fica sempre abaixo do gap do próprio exato. A garantia é conservadora porque o LB da formulação compacta é fraco: na A-n45-k6, por exemplo, a melhor solução do SA é ótima, mas a garantia certificada para ela é de 4,45\%. Os dois métodos são, portanto, complementares: o SA fornece boas soluções, e o exato, a prova de sua qualidade.
@@ -241,6 +248,8 @@ Leuven1 & 3000 & 192.848$^*$ & -- & -- & -- & -- & -- & 199.100 & 199.567,9 & 28
 \caption{Desvio da melhor solução viável do SA ao longo do orçamento de tempo (mediana e faixa mínimo--máximo das 10 execuções).}
 \label{fig:conv}
 \end{figure}
+
+\textbf{Comparação com outros trabalhos de SA.} A comparação numérica direta é limitada, pois os estudos usam conjuntos de instâncias, linguagens e orçamentos diferentes. \citet{arce2025}, com um SA em C++ que reaquece a temperatura variando a taxa de resfriamento e termina com um refinamento por subida de encosta, relatam o ótimo em 93 de 106 instâncias clássicas da literatura, sem incluir o conjunto X. Nas instâncias clássicas usadas aqui (conjuntos E e A), o SA deste trabalho também atinge o ótimo em todas, exceto a A-n80-k10, cuja melhor execução fica a 0,17\%, um resultado coerente com o deles. \citet{ilhan2021} mostra que recombinar soluções e aplicar o SA como busca local sobre elas melhora o SA simples, o que indica um caminho para reduzir a variação entre execuções observada nas instâncias médias. A principal diferença do método proposto é a escala: com a lista granular e a avaliação incremental, o custo de uma iteração não depende de $n$, o que permitiu aplicar o mesmo algoritmo, sem ajustes, a instâncias de 1000 e 3000 clientes. É nessa faixa, porém, que aparece a maior distância para métodos do estado da arte, discutida a seguir.
 
 \textbf{Validade da comparação.} Os métodos rodaram em máquinas diferentes, e o processador do Apple M2 é mais rápido por núcleo que o Ryzen 3 PRO 4450U. Além disso, o exato teve orçamento maior que o SA em todas as instâncias. As duas diferenças favorecem o método exato, de modo que a vantagem de qualidade observada para o SA é conservadora. Por outro lado, rodar quatro instâncias em paralelo com 8 GB de RAM pode ter prejudicado o exato na X-n1001-k43, o que reforça a recomendação de tratá-la como não resolvida. Por fim, o SA proposto não é competitivo com o estado da arte: a média de 3,9\% de desvio na X-n1001-k43 e de 3,5\% na Leuven1 está bem acima do obtido por métodos como HGS, SISR e FILO \citep{vidal2022,christiaens2020,accorsi2021}, o que é esperado para uma implementação simples em Python.
 
